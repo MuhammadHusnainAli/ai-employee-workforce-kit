@@ -2,9 +2,10 @@
 // Employees: create one, see who it is and what it may do, change it (a new version), pause it.
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, when } from "./api";
-import { ErrorLine } from "./bits";
+import { Avatar, ErrorLine } from "./bits";
+import type { Org } from "./org";
 
 export interface Employee {
     id: string;
@@ -82,7 +83,7 @@ function EmployeeForm({
 }: {
     start: Draft;
     editing: boolean;
-    onDone: () => void;
+    onDone: (id: string) => void;
     onCancel: () => void;
 }) {
     const [d, setD] = useState<Draft>(start);
@@ -115,7 +116,7 @@ function EmployeeForm({
                     body: { id: d.id, name: d.name.trim(), ...version },
                 });
             }
-            onDone();
+            onDone(d.id);
         } catch (err) {
             setError((err as Error).message);
         } finally {
@@ -245,25 +246,43 @@ function EmployeeForm({
     );
 }
 
-function EmployeeRow({
+/** Where someone sits in the organisation, when the org service knows them. */
+interface Place {
+    title: string;
+    department: string | null;
+    manager: string | null;
+    is_co_ceo: boolean;
+}
+
+function EmployeeDetail({
     e,
+    place,
     onChange,
     onEdit,
 }: {
     e: Employee;
+    place: Place | undefined;
     onChange: () => void;
     onEdit: (d: Detail) => void;
 }) {
     const [detail, setDetail] = useState<Detail | null>(null);
-    const [open, setOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!open || detail) return;
+        let live = true;
+        setDetail(null);
+        setError(null);
         api<Detail>(`/employees/${e.id}`)
-            .then(setDetail)
-            .catch((err: Error) => setError(err.message));
-    }, [open, detail, e.id]);
+            .then((d) => {
+                if (live) setDetail(d);
+            })
+            .catch((err: Error) => {
+                if (live) setError(err.message);
+            });
+        return () => {
+            live = false;
+        };
+    }, [e.id, e.active_version]);
 
     async function toggle() {
         setError(null);
@@ -279,73 +298,96 @@ function EmployeeRow({
     }
 
     const v = detail?.active_version;
+    const title = place?.title || (place?.is_co_ceo ? "Co-CEO" : "");
     return (
-        <li>
-            <button
-                type="button"
-                className="employee-head"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-            >
-                <span className="task-title">{e.name}</span>
-                <span className={e.status === "paused" ? "chip chip-held" : "chip"}>
+        <article className="person" aria-labelledby="person-name">
+            <header className="person-head">
+                <Avatar id={e.id} name={e.name} size="lg" />
+                <div className="person-who">
+                    <h2 id="person-name">{e.name}</h2>
+                    <p className="meta">
+                        {[title, place?.department].filter(Boolean).join(", ") || e.id}
+                    </p>
+                    <p className="meta">
+                        {place ? `Reports to ${place.manager ?? "you"}. ` : ""}
+                        Version {e.active_version || "none yet"}, created {when(e.created_at)}.
+                    </p>
+                </div>
+                <span className={e.status === "paused" ? "chip chip-held" : "chip chip-on"}>
                     {e.status === "paused" ? "Paused" : "Working"}
                 </span>
-                <span className="meta">
-                    {e.id}, version {e.active_version || "none yet"}, created {when(e.created_at)}
-                </span>
-            </button>
-            {open && (
-                <div className="employee-body">
-                    <ErrorLine error={error} />
-                    {v ? (
-                        <dl className="facts">
-                            <dt>Role</dt>
-                            <dd>{v.role}</dd>
-                            <dt>Instructions</dt>
-                            <dd className="prose">{v.instructions || "None"}</dd>
-                            <dt>Model</dt>
-                            <dd>{v.model}</dd>
-                            <dt>Tools</dt>
-                            <dd>
-                                {v.tools.length ? v.tools.map((t) => t.tool).join(", ") : "None"}
-                            </dd>
-                            <dt>Limits</dt>
-                            <dd>
-                                {v.max_steps ?? "default"} steps, ${v.max_cost_usd ?? "default"} per
-                                task
-                            </dd>
-                            <dt>Changed</dt>
-                            <dd>
-                                by {v.created_by} {when(v.created_at)}
-                            </dd>
-                        </dl>
-                    ) : (
-                        !error && <p className="meta">Loading.</p>
-                    )}
-                    <div className="row-actions">
-                        <Link href={`/tasks?employee=${e.id}`}>Give it a task</Link>
-                        <Link href={`/brain?employee=${e.id}`}>See what it knows</Link>
-                        {detail && (
-                            <button type="button" className="quiet" onClick={() => onEdit(detail)}>
-                                Change
-                            </button>
-                        )}
-                        <button type="button" className="quiet" onClick={toggle}>
-                            {e.status === "paused" ? "Resume" : "Pause"}
-                        </button>
-                    </div>
-                </div>
+            </header>
+            <div className="row-actions person-actions">
+                <Link href={`/tasks?employee=${e.id}`}>Give it a task</Link>
+                <Link href={`/conversations?participant=${e.id}`}>Conversations</Link>
+                <Link href={`/brain?employee=${e.id}`}>See what it knows</Link>
+                <span className="push" />
+                {detail && (
+                    <button type="button" className="quiet" onClick={() => onEdit(detail)}>
+                        Change
+                    </button>
+                )}
+                <button type="button" className="quiet" onClick={toggle}>
+                    {e.status === "paused" ? "Resume" : "Pause"}
+                </button>
+            </div>
+            <ErrorLine error={error} />
+            {v ? (
+                <dl className="facts person-facts">
+                    <dt>Role</dt>
+                    <dd>{v.role}</dd>
+                    <dt>Instructions</dt>
+                    <dd className="prose">{v.instructions || "None"}</dd>
+                    <dt>Model</dt>
+                    <dd>{v.model}</dd>
+                    <dt>Tools</dt>
+                    <dd>{v.tools.length ? v.tools.map((t) => t.tool).join(", ") : "None"}</dd>
+                    <dt>Limits</dt>
+                    <dd>
+                        {v.max_steps ?? "default"} steps, ${v.max_cost_usd ?? "default"} per task
+                    </dd>
+                    <dt>Changed</dt>
+                    <dd>
+                        by {v.created_by} {when(v.created_at)}
+                    </dd>
+                </dl>
+            ) : (
+                !error && (
+                    <p className="meta">{detail ? "No version published yet." : "Loading."}</p>
+                )
             )}
-        </li>
+        </article>
+    );
+}
+
+function selectedFromUrl(): string | null {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("employee");
+}
+
+function placesOf(o: Org): Map<string, Place> {
+    const name = new Map(o.people.map((p) => [p.id, p.name]));
+    const dept = new Map(o.departments.map((d) => [d.id, d.name]));
+    return new Map(
+        o.people.map((p) => [
+            p.id,
+            {
+                title: p.title,
+                department: p.department_id ? (dept.get(p.department_id) ?? p.department_id) : null,
+                manager: p.manager_id ? (name.get(p.manager_id) ?? p.manager_id) : null,
+                is_co_ceo: p.is_co_ceo,
+            },
+        ]),
     );
 }
 
 export function EmployeesView({ initial }: { initial: Employee[] | null }) {
     const [employees, setEmployees] = useState<Employee[] | null>(initial);
+    const [places, setPlaces] = useState<Map<string, Place>>(new Map());
+    const [selected, setSelected] = useState<string | null>(null);
+    const [filter, setFilter] = useState("");
     const [form, setForm] = useState<{ start: Draft; editing: boolean } | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [version, setVersion] = useState(0); // remounts rows after a change
 
     const load = useCallback(() => {
         api<{ employees: Employee[] }>("/employees")
@@ -354,14 +396,36 @@ export function EmployeesView({ initial }: { initial: Employee[] | null }) {
                 setError(null);
             })
             .catch((e: Error) => setError(e.message));
+        // The list works without the organisation; titles and managers are a bonus.
+        api<Org>("/org")
+            .then((o) => setPlaces(placesOf(o)))
+            .catch(() => setPlaces(new Map()));
     }, []);
     useEffect(load, [load]);
+    useEffect(() => setSelected(selectedFromUrl()), []);
 
-    const done = () => {
+    const select = (id: string) => {
+        setSelected(id);
         setForm(null);
-        setVersion((n) => n + 1);
-        load();
+        const url = new URL(window.location.href);
+        url.searchParams.set("employee", id);
+        window.history.replaceState(null, "", url);
     };
+
+    const shown = useMemo(() => {
+        const q = filter.trim().toLowerCase();
+        const all = [...(employees ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+        if (!q) return all;
+        return all.filter(
+            (e) =>
+                e.name.toLowerCase().includes(q) ||
+                e.id.includes(q) ||
+                (places.get(e.id)?.title ?? "").toLowerCase().includes(q),
+        );
+    }, [employees, filter, places]);
+
+    // The one in the URL, or the first in the list when nobody is picked yet.
+    const current = employees?.find((e) => e.id === selected) ?? shown[0] ?? null;
 
     return (
         <>
@@ -379,47 +443,101 @@ export function EmployeesView({ initial }: { initial: Employee[] | null }) {
                     </button>
                 )}
             </header>
-            {form && (
-                <EmployeeForm
-                    start={form.start}
-                    editing={form.editing}
-                    onDone={done}
-                    onCancel={() => setForm(null)}
-                />
-            )}
             <ErrorLine error={error} />
-            {employees && employees.length === 0 ? (
+            {employees && employees.length === 0 && !form ? (
                 <div className="rows empty">
                     No employees yet. Create the first one: give it a role, instructions and the
                     tools it may use.
                 </div>
             ) : (
-                <ul className="rows" key={version} aria-busy={employees === null}>
-                    {(employees ?? []).map((e) => (
-                        <EmployeeRow
-                            key={e.id}
-                            e={e}
-                            onChange={done}
-                            onEdit={(dt) => {
-                                const v = dt.active_version;
-                                setForm({
-                                    editing: true,
-                                    start: {
-                                        name: dt.employee.name,
-                                        id: dt.employee.id,
-                                        role: v?.role ?? "",
-                                        instructions: v?.instructions ?? "",
-                                        model: v?.model ?? "local-mock",
-                                        tools: v?.tools.map((t) => t.tool) ?? [],
-                                        max_steps: v?.max_steps ?? 10,
-                                        max_cost_usd: v?.max_cost_usd ?? "0.50",
-                                    },
-                                });
-                                window.scrollTo({ top: 0, behavior: "smooth" });
-                            }}
+                <div className="split">
+                    <aside className="people" aria-label="All employees">
+                        <input
+                            type="search"
+                            value={filter}
+                            onChange={(e) => setFilter(e.target.value)}
+                            placeholder="Find someone"
+                            aria-label="Find an employee"
                         />
-                    ))}
-                </ul>
+                        <p className="meta people-count">
+                            {employees ? `${employees.length} people` : "Loading."}
+                        </p>
+                        <ul className="people-list" aria-busy={employees === null}>
+                            {shown.map((e) => {
+                                const place = places.get(e.id);
+                                return (
+                                    <li key={e.id}>
+                                        <button
+                                            type="button"
+                                            className="people-item"
+                                            aria-current={current?.id === e.id ? "true" : undefined}
+                                            onClick={() => select(e.id)}
+                                        >
+                                            <Avatar id={e.id} name={e.name} size="sm" />
+                                            <span className="people-text">
+                                                <span className="people-name">{e.name}</span>
+                                                <span className="people-sub">
+                                                    {place?.title ||
+                                                        (place?.is_co_ceo ? "Co-CEO" : e.id)}
+                                                </span>
+                                            </span>
+                                            {e.status === "paused" && (
+                                                <span className="chip chip-held">Paused</span>
+                                            )}
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                            {employees && shown.length === 0 && (
+                                <li className="meta people-none">Nobody matches.</li>
+                            )}
+                        </ul>
+                    </aside>
+                    <section className="pane" aria-live="polite">
+                        {form ? (
+                            <EmployeeForm
+                                key={form.editing ? form.start.id : "new"}
+                                start={form.start}
+                                editing={form.editing}
+                                onDone={(id) => {
+                                    load();
+                                    select(id);
+                                }}
+                                onCancel={() => setForm(null)}
+                            />
+                        ) : current ? (
+                            <EmployeeDetail
+                                key={current.id}
+                                e={current}
+                                place={places.get(current.id)}
+                                onChange={load}
+                                onEdit={(dt) => {
+                                    const v = dt.active_version;
+                                    setForm({
+                                        editing: true,
+                                        start: {
+                                            name: dt.employee.name,
+                                            id: dt.employee.id,
+                                            role: v?.role ?? "",
+                                            instructions: v?.instructions ?? "",
+                                            model: v?.model ?? "local-mock",
+                                            tools: v?.tools.map((t) => t.tool) ?? [],
+                                            max_steps: v?.max_steps ?? 10,
+                                            max_cost_usd: v?.max_cost_usd ?? "0.50",
+                                        },
+                                    });
+                                }}
+                            />
+                        ) : (
+                            employees && (
+                                <p className="meta pane-empty">
+                                    Pick someone on the left to see who they are and what they may
+                                    do.
+                                </p>
+                            )
+                        )}
+                    </section>
+                </div>
             )}
         </>
     );

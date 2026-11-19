@@ -927,66 +927,228 @@ button.danger:hover {
     align-items: start;
 }
 
+/* The chart reads top down, like a family tree: each manager above, their reports in a row
+   below, joined by elbow lines. It scrolls sideways when the company is wider than the page. */
 .org-chart {
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 1.25rem;
+    padding: 1.5rem 1rem 1.75rem;
     overflow-x: auto;
     box-shadow: var(--shadow);
+    --tree-line: color-mix(in srgb, var(--teal) 30%, var(--line));
+    --tree-gap: 1.5rem;
 }
 
-.org-chart ul {
+.org-tree,
+.org-tree ul {
     list-style: none;
     margin: 0;
-    padding-left: 1.5rem;
-    border-left: 2px solid var(--line);
+    padding: 0;
+    display: flex;
+    justify-content: center;
 }
 
-.org-chart li {
+.org-tree {
+    width: max-content;
+    min-width: 100%;
+}
+
+.org-tree ul {
     position: relative;
-    padding-top: 0.75rem;
+    padding-top: var(--tree-gap);
 }
 
-.org-chart li::before {
+/* The stem down from a manager to the bar over their reports. */
+.org-tree ul::before {
     content: "";
     position: absolute;
-    left: -1.5rem;
-    top: 1.85rem;
-    width: 1.25rem;
-    border-top: 2px solid var(--line);
+    top: 0;
+    left: 50%;
+    height: var(--tree-gap);
+    border-left: 2px solid var(--tree-line);
 }
 
-.node {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.75rem;
-    padding: 0.55rem 0.9rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+.org-tree li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--tree-gap) 0.5rem 0;
+}
+
+.org-tree > li {
+    padding-top: 0;
+}
+
+/* The bar across the siblings and the drop into each card. */
+.org-tree ul > li::before,
+.org-tree ul > li::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 50%;
+    width: 50%;
+    height: var(--tree-gap);
+    border-top: 2px solid var(--tree-line);
+}
+
+.org-tree ul > li::after {
+    right: auto;
+    left: 50%;
+    border-left: 2px solid var(--tree-line);
+}
+
+.org-tree ul > li:first-child::before,
+.org-tree ul > li:last-child::after {
+    border-top: 0;
+}
+
+.org-tree ul > li:last-child::before {
+    border-right: 2px solid var(--tree-line);
+    border-radius: 0 10px 0 0;
+}
+
+.org-tree ul > li:first-child::after {
+    border-radius: 10px 0 0 0;
+}
+
+.org-tree ul > li:only-child::before {
+    display: none;
+}
+
+.org-tree ul > li:only-child::after {
+    border-radius: 0;
+}
+
+.org-card {
+    position: relative;
+    width: 12.5rem;
+    display: grid;
+    gap: 0.4rem;
+    justify-items: start;
+    padding: 0.75rem 0.85rem;
     background: var(--paper);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--tree-line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    transition:
+        border-color 160ms var(--ease),
+        box-shadow 160ms var(--ease),
+        transform 160ms var(--ease);
 }
 
-.node-you {
-    background: var(--forest);
-    color: #fff;
-    border-color: var(--forest);
-}
-
-.node-you .meta {
-    color: var(--rail-soft);
-}
-
-.node-ceo {
+.org-card:has(a:hover) {
     border-color: var(--teal);
+    transform: translateY(-1px);
+    box-shadow:
+        0 2px 4px rgb(60 50 20 / 0.06),
+        0 8px 22px rgb(60 50 20 / 0.08);
+}
+
+.org-card-main {
+    display: flex;
+    gap: 0.65rem;
+    align-items: center;
+    text-decoration: none;
+    color: inherit;
+    min-width: 0;
+    width: 100%;
+}
+
+.org-card-text {
+    display: grid;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.org-card-name {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.org-card-title {
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+}
+
+.org-card-dept {
+    font-size: var(--step--1);
+    color: var(--ink-faint);
+}
+
+.org-card-ceo {
+    border-top-color: var(--teal);
     background: var(--teal-wash);
 }
 
-.node-links {
-    display: inline-flex;
-    gap: 0.75rem;
-    font-size: var(--step--1);
+.org-card-you {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: #fff;
+}
+
+.org-card-you .org-card-title {
+    color: var(--rail-soft);
+}
+
+.org-toggle {
+    position: absolute;
+    left: 50%;
+    bottom: -0.8rem;
+    transform: translateX(-50%);
+    z-index: 1;
+    padding: 0 0.55rem;
+    font-size: 0.75rem;
+    line-height: 1.4rem;
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink-soft);
+    border: 1px solid var(--tree-line);
+    box-shadow: none;
+}
+
+.org-toggle:hover {
+    background: var(--teal-wash);
+    color: var(--teal);
+}
+
+.org-toggle:active {
+    transform: translateX(-50%) translateY(1px);
+}
+
+.avatar {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.avatar-sm {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.75rem;
+}
+
+.avatar-md {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 0.85rem;
+}
+
+.avatar-lg {
+    width: 3.5rem;
+    height: 3.5rem;
+    font-size: 1.1rem;
+}
+
+.org-card-you .avatar {
+    background: var(--rail-accent) !important;
+    color: var(--forest);
 }
 
 .dept-row {
@@ -1106,5 +1268,174 @@ button.danger:hover {
     *,
     *::before {
         transition: none !important;
+    }
+}
+
+/* ---- employees: the list on the left stays while one person opens on the right -------------- */
+
+.split {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.people {
+    position: sticky;
+    top: 1rem;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 0.5rem;
+    max-height: calc(100vh - 2rem);
+    padding: 0.75rem;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.people-count {
+    margin: 0 0.25rem;
+}
+
+.people-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    display: grid;
+    gap: 2px;
+    align-content: start;
+}
+
+.people-item {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    border-radius: var(--radius);
+    transition: background-color 140ms var(--ease);
+}
+
+.people-item:hover {
+    background: color-mix(in srgb, var(--teal-wash) 60%, var(--paper));
+}
+
+.people-item:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: -3px;
+}
+
+.people-item[aria-current="true"] {
+    background: var(--teal-wash);
+    box-shadow: inset 3px 0 0 var(--teal);
+}
+
+.people-item[aria-current="true"] .people-name {
+    color: var(--teal);
+}
+
+.people-text {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    line-height: 1.3;
+}
+
+.people-name {
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.people-sub {
+    font-size: var(--step--1);
+    color: var(--ink-faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.people-none {
+    padding: 0.5rem 0.6rem;
+}
+
+.pane {
+    min-width: 0;
+}
+
+.pane .employee-form {
+    margin-bottom: 0;
+    max-width: none;
+}
+
+.pane-empty {
+    padding: 2rem;
+    text-align: center;
+    background: var(--paper);
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+}
+
+.person {
+    display: grid;
+    gap: 1.25rem;
+    padding: 1.5rem;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.person-head {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.person-who {
+    flex: 1;
+    min-width: 0;
+}
+
+.person-who p {
+    margin: 0.2rem 0 0;
+}
+
+.person-actions {
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.push {
+    flex: 1;
+}
+
+.person-facts {
+    font-size: var(--step-0);
+    gap: 0.6rem 1.5rem;
+}
+
+.chip-on {
+    background: var(--teal-wash);
+    color: var(--teal);
+    font-weight: 700;
+}
+
+@media (max-width: 860px) {
+    .split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .people {
+        position: static;
+        max-height: 20rem;
+    }
+    .person-head {
+        flex-wrap: wrap;
     }
 }

@@ -4,9 +4,9 @@
 // so only you hire).
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, when } from "./api";
-import { ErrorLine } from "./bits";
+import { Avatar, ErrorLine } from "./bits";
 
 export interface Person {
     id: string;
@@ -421,21 +421,38 @@ function Node({
     depts: Map<string, string>;
 }) {
     const below = reports.get(p.id) ?? [];
+    const [open, setOpen] = useState(true);
     return (
         <li>
-            <div className={`node${p.is_co_ceo ? " node-ceo" : ""}`}>
-                <span className="task-title">{p.name}</span>
-                <span className="meta">
-                    {p.title || (p.is_co_ceo ? "Co-CEO" : "No title")}
-                    {p.department_id ? `, ${depts.get(p.department_id) ?? p.department_id}` : ""}
-                </span>
+            <div className={`org-card${p.is_co_ceo ? " org-card-ceo" : ""}`}>
+                <Link href={`/employees?employee=${p.id}`} className="org-card-main">
+                    <Avatar id={p.id} name={p.name} />
+                    <span className="org-card-text">
+                        <span className="org-card-name">{p.name}</span>
+                        <span className="org-card-title">
+                            {p.title || (p.is_co_ceo ? "Co-CEO" : "No title")}
+                        </span>
+                        {p.department_id && (
+                            <span className="org-card-dept">
+                                {depts.get(p.department_id) ?? p.department_id}
+                            </span>
+                        )}
+                    </span>
+                </Link>
                 {p.status === "paused" && <span className="chip chip-held">Paused</span>}
-                <span className="node-links">
-                    <Link href={`/tasks?employee=${p.id}`}>Tasks</Link>
-                    <Link href={`/conversations?participant=${p.id}`}>Conversations</Link>
-                </span>
+                {below.length > 0 && (
+                    <button
+                        type="button"
+                        className="org-toggle"
+                        aria-expanded={open}
+                        aria-label={`${open ? "Hide" : "Show"} the ${below.length} people reporting to ${p.name}`}
+                        onClick={() => setOpen(!open)}
+                    >
+                        {open ? "−" : "+"} {below.length}
+                    </button>
+                )}
             </div>
-            {below.length > 0 && (
+            {open && below.length > 0 && (
                 <ul>
                     {below.map((c) => (
                         <Node key={c.id} p={c} reports={reports} depts={depts} />
@@ -473,6 +490,16 @@ export function OrgView({ initial }: { initial: Org | null }) {
             reports,
             depts: new Map((org?.departments ?? []).map((d) => [d.id, d.name])),
         };
+    }, [org]);
+
+    // Open the chart centred on you when the company is wider than the page.
+    const chart = useRef<HTMLDivElement>(null);
+    const centred = useRef(false);
+    useEffect(() => {
+        const el = chart.current;
+        if (!el || !org || centred.current) return;
+        el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+        centred.current = true;
     }, [org]);
 
     return (
@@ -517,20 +544,29 @@ export function OrgView({ initial }: { initial: Org | null }) {
             )}
             <section className="section" aria-labelledby="chart">
                 <h2 id="chart">Who reports to whom</h2>
-                <div className="org-chart" aria-busy={org === null}>
-                    <div className="node node-you">
-                        <span className="task-title">You</span>
-                        <span className="meta">CEO</span>
-                    </div>
-                    {top.length > 0 ? (
-                        <ul>
-                            {top.map((p) => (
-                                <Node key={p.id} p={p} reports={reports} depts={depts} />
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="meta">Nobody yet.</p>
-                    )}
+                <div className="org-chart" ref={chart} aria-busy={org === null}>
+                    <ul className="org-tree">
+                        <li>
+                            <div className="org-card org-card-you">
+                                <span className="org-card-main">
+                                    <Avatar id="you" name="You" />
+                                    <span className="org-card-text">
+                                        <span className="org-card-name">You</span>
+                                        <span className="org-card-title">CEO</span>
+                                    </span>
+                                </span>
+                            </div>
+                            {top.length > 0 ? (
+                                <ul>
+                                    {top.map((p) => (
+                                        <Node key={p.id} p={p} reports={reports} depts={depts} />
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="meta">Nobody yet.</p>
+                            )}
+                        </li>
+                    </ul>
                 </div>
             </section>
             <section className="section" aria-labelledby="depts">

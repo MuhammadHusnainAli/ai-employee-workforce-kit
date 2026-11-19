@@ -64,3 +64,35 @@ export function ActorPicker() {
         </label>
     );
 }
+
+const AVATAR_TONES = ["#1d6b4a", "#6b4fbb", "#a86400", "#2b6c8f", "#8f3b5c", "#4f6b1d"];
+
+/** A round mark with a person's initials, its colour fixed by their id. */
+export function Avatar({
+    id,
+    name,
+    size = "md",
+}: {
+    id: string;
+    name: string;
+    size?: "sm" | "md" | "lg";
+}) {
+    const initials =
+        name
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase())
+            .join("") || "?";
+    let h = 0;
+    for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return (
+        <span
+            className={`avatar avatar-${size}`}
+            style={{ background: AVATAR_TONES[h % AVATAR_TONES.length] }}
+            aria-hidden="true"
+        >
+            {initials}
+        </span>
+    );
+}
