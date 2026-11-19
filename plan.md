@@ -553,6 +553,23 @@ Notes for later:
 - Messages do not start a run: an employee reads them with `read_messages`. A scheduled daily standup (Temporal
   Schedules) is not built yet.
 
+## Phase P: Pay, weekly reports and model requests
+
+Salaries, weekly reports to the CEO that justify each salary, colleagues who know the company and
+its models, and model requests decided by the department head. Design:
+[docs/superpowers/specs/2026-11-19-pay-and-reviews-design.md](docs/superpowers/specs/2026-11-19-pay-and-reviews-design.md).
+Branch: `build/pay-and-reviews`.
+
+| # | Task | Commit message |
+|---|---|---|
+| P.1 | Salaries in workforce; model and salary in the org chart | `Add salaries and models to the org chart` |
+| P.2 | Model requests decided by the department head, publishing a new version | `Add model requests decided by department heads` |
+| P.3 | Usage per employee from the run ledger | `Add usage per employee to the run ledger` |
+| P.4 | Org tools: find colleagues, request and decide model changes | `Add org tools for colleagues and model requests` |
+| P.5 | `WeeklyReview` workflow in collaboration: facts, case, lead, summary, verdicts | `Add weekly reviews that justify each salary` |
+| P.6 | Web app: salaries, model requests, weekly reports page | `Add salaries, model requests and weekly reports pages` |
+| P.7 | Compose, end to end check, docs | `Run pay and weekly reports end to end` |
+
 ## Phase 8: Learning and evaluation (Brain steps 5 and 6)
 
 Consolidation workflow, credit assignment from `recall_log`, Evaluation Service on the harness `Evaluator`, skills
