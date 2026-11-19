@@ -45,6 +45,10 @@ service WorkforceService {
   rpc ListHireRequests(ListHireRequestsRequest) returns (ListHireRequestsResponse);
   // Approve (hires, exactly as HireEmployee) or reject. FAILED_PRECONDITION once decided.
   rpc DecideHireRequest(DecideHireRequestRequest) returns (DecideHireRequestResponse);
+
+  // Pay. A salary is the bar an employee's work has to clear each week. Only a person sets it;
+  // anyone else gets PERMISSION_DENIED. An empty salary_usd clears it.
+  rpc SetSalary(SetSalaryRequest) returns (SetSalaryResponse);
 }
 
 enum EmployeeStatus {
@@ -86,6 +90,14 @@ message Employee {
   // Empty: reports to the person.
   string manager_id = 8;
   bool is_co_ceo = 9;
+  // US dollars as a decimal string, per salary_period. Empty when no salary is set.
+  string salary_usd = 10;
+  // "hour" or "year". Empty when no salary is set.
+  string salary_period = 11;
+  // What the salary comes to in a week: 40 hours, or a year over 52 weeks. Empty when unset.
+  string weekly_salary_usd = 12;
+  // The active version's model. Empty before the first version.
+  string model = 13;
 }
 
 message Department {
@@ -252,6 +264,9 @@ message Hire {
   string model = 10;
   // US dollars per run, as a decimal string. Empty: the default.
   string max_cost_usd = 11;
+  // The salary, as on SetSalary. Empty: none yet.
+  string salary_usd = 12;
+  string salary_period = 13;
 }
 
 enum HireRequestStatus {
@@ -329,4 +344,17 @@ message CanDelegateResponse {
   bool allowed = 1;
   // Why not, in words the employee can act on. Empty when allowed.
   string reason = 2;
+}
+
+message SetSalaryRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string employee_id = 2;
+  // US dollars as a decimal string, more than 0. Empty clears the salary.
+  string salary_usd = 3;
+  // "hour" or "year". Required with salary_usd.
+  string period = 4;
+}
+
+message SetSalaryResponse {
+  Employee employee = 1;
 }

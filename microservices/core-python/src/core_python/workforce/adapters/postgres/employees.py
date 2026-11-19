@@ -11,9 +11,27 @@ from wfk_platform.db import Conn, Database
 from wfk_platform.outbox import enqueue, new_event
 
 from core_python.workforce.domain.employees import VersionSpec
+from core_python.workforce.domain.pay import Salary
 
 SELECT = "SELECT * FROM employees WHERE employee_id = %s"
 SELECT_FOR_UPDATE = "SELECT * FROM employees WHERE employee_id = %s FOR UPDATE"
+
+
+#: Employees with their active version's model, for the org chart and anyone who reads it.
+WITH_MODEL = (
+    "SELECT e.*, v.model FROM employees e LEFT JOIN employee_versions v"
+    " ON v.employee_id = e.employee_id AND v.version = e.active_version"
+)
+
+
+async def with_model(conn: Conn, row: DictRow) -> DictRow:
+    """The row with its active version's model added."""
+    cur = await conn.execute(
+        "SELECT model FROM employee_versions WHERE employee_id = %s AND version = %s",
+        (row["employee_id"], row["active_version"]),
+    )
+    got = await cur.fetchone()
+    return {**row, "model": got["model"] if got else ""}  # type: ignore[return-value]
 
 
 class NotFound(LookupError):
@@ -61,6 +79,32 @@ async def insert_version(
     return row
 
 
+async def set_salary(
+    conn: Conn, source: str, tenant: str, employee_id: str, salary: Salary | None, *, by: str
+) -> DictRow:
+    """Set or clear a salary inside an open transaction (hiring reuses it)."""
+    await Employees._employee(conn, employee_id, lock=True)
+    cur = await conn.execute(
+        "UPDATE employees SET salary_usd = %s, salary_period = %s, updated_at = now()"
+        " WHERE employee_id = %s RETURNING *",
+        (
+            salary.amount_usd if salary else None,
+            salary.period if salary else None,
+            employee_id,
+        ),
+    )
+    row = await cur.fetchone()
+    assert row is not None
+    data = {
+        "employee_id": employee_id,
+        "salary_usd": str(salary.amount_usd) if salary else None,
+        "salary_period": salary.period if salary else None,
+        "by": by,
+    }
+    await enqueue(conn, new_event("employee.salary_set", source, tenant, data, subject=employee_id))
+    return row
+
+
 class Employees:
     def __init__(self, db: Database, source: str) -> None:
         self.db = db
@@ -95,11 +139,11 @@ class Employees:
 
     async def get(self, tenant: str, employee_id: str) -> DictRow:
         async with self.db.tenant_tx(tenant) as conn:
-            return await self._employee(conn, employee_id)
+            return await with_model(conn, await self._employee(conn, employee_id))
 
     async def list(self, tenant: str) -> list[DictRow]:
         async with self.db.tenant_tx(tenant) as conn:
-            cur = await conn.execute("SELECT * FROM employees ORDER BY employee_id")
+            cur = await conn.execute(WITH_MODEL + " ORDER BY e.employee_id")
             return list(await cur.fetchall())
 
     async def publish(
@@ -154,6 +198,13 @@ class Employees:
             if row is None:
                 raise NotFound(f"{employee_id!r} has no version {want}")
             return row, employee["status"]
+
+    async def set_salary(
+        self, tenant: str, employee_id: str, salary: Salary | None, *, by: str
+    ) -> DictRow:
+        async with self.db.tenant_tx(tenant) as conn:
+            row = await set_salary(conn, self.source, tenant, employee_id, salary, by=by)
+            return await with_model(conn, row)
 
     async def set_status(self, tenant: str, employee_id: str, status: str) -> DictRow:
         async with self.db.tenant_tx(tenant) as conn:

@@ -121,6 +121,11 @@ class WorkforceServiceStub:
                 request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideHireRequestRequest.SerializeToString,
                 response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideHireRequestResponse.FromString,
                 _registered_method=True)
+        self.SetSalary = channel.unary_unary(
+                '/wfk.workforce_service.v1.WorkforceService/SetSalary',
+                request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryRequest.SerializeToString,
+                response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryResponse.FromString,
+                _registered_method=True)
 
 
 class WorkforceServiceServicer:
@@ -248,6 +253,14 @@ class WorkforceServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def SetSalary(self, request, context):
+        """Pay. A salary is the bar an employee's work has to clear each week. Only a person sets it;
+        anyone else gets PERMISSION_DENIED. An empty salary_usd clears it.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_WorkforceServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -335,6 +348,11 @@ def add_WorkforceServiceServicer_to_server(servicer, server):
                     servicer.DecideHireRequest,
                     request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideHireRequestRequest.FromString,
                     response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideHireRequestResponse.SerializeToString,
+            ),
+            'SetSalary': grpc.unary_unary_rpc_method_handler(
+                    servicer.SetSalary,
+                    request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryRequest.FromString,
+                    response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -798,6 +816,33 @@ class WorkforceService:
             '/wfk.workforce_service.v1.WorkforceService/DecideHireRequest',
             wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideHireRequestRequest.SerializeToString,
             wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideHireRequestResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SetSalary(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.workforce_service.v1.WorkforceService/SetSalary',
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryRequest.SerializeToString,
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryResponse.FromString,
             options,
             channel_credentials,
             insecure,

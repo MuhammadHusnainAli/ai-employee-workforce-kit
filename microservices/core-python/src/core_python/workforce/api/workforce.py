@@ -37,6 +37,7 @@ from core_python.workforce.domain.org import (
     delegation_refusal,
     valid_department_id,
 )
+from core_python.workforce.domain.pay import Salary, weekly_usd
 
 T = TypeVar("T")
 TIER_TO_PB: dict[Tier, pb.RiskTier] = {
@@ -70,10 +71,10 @@ class Forbidden(Exception):
     pass
 
 
-def _person_only(t: common_pb2.TenantContext) -> None:
-    """A hire costs money: only a person hires or decides."""
+def _person_only(t: common_pb2.TenantContext, what: str = "hire or decide a hire request") -> None:
+    """A hire or a salary costs money: only a person decides it."""
     if t.actor.kind != common_pb2.ACTOR_KIND_HUMAN:
-        raise Forbidden("only a person can hire or decide a hire request")
+        raise Forbidden(f"only a person can {what}")
 
 
 async def _abort(context: grpc.aio.ServicerContext, code: grpc.StatusCode, msg: str) -> NoReturn:
@@ -115,7 +116,26 @@ def employee_pb(row: DictRow) -> pb.Employee:
         department_id=row.get("department_id") or "",
         manager_id=row.get("manager_id") or "",
         is_co_ceo=bool(row.get("is_co_ceo")),
+        salary_usd=str(row["salary_usd"]) if row.get("salary_usd") is not None else "",
+        salary_period=row.get("salary_period") or "",
+        weekly_salary_usd=(
+            str(weekly_usd(row["salary_usd"], row["salary_period"]))
+            if row.get("salary_usd") is not None
+            else ""
+        ),
+        model=row.get("model") or "",
     )
+
+
+def salary_from(amount: str, period: str) -> Salary | None:
+    """A salary from its wire form; an empty amount means none."""
+    if not amount.strip():
+        if period:
+            raise BadRequest("a salary period needs a salary_usd")
+        return None
+    if period not in ("hour", "year"):
+        raise BadRequest('salary period must be "hour" or "year"')
+    return Salary(amount_usd=Decimal(amount.strip()), period=period)
 
 
 def department_pb(row: DictRow) -> pb.Department:
@@ -160,6 +180,7 @@ def hire_from(h: pb.Hire) -> Hire:
     }
     if h.max_cost_usd:
         fields["max_cost_usd"] = Decimal(h.max_cost_usd)
+    fields["salary"] = salary_from(h.salary_usd, h.salary_period)
     return Hire(**fields)
 
 
@@ -176,6 +197,8 @@ def hire_pb(h: dict[str, Any]) -> pb.Hire:
         instructions=h.get("instructions") or "",
         model=h["model"],
         max_cost_usd=str(h.get("max_cost_usd") or ""),
+        salary_usd=str((h.get("salary") or {}).get("amount_usd") or ""),
+        salary_period=(h.get("salary") or {}).get("period") or "",
     )
 
 
@@ -469,5 +492,22 @@ class WorkforceServicer(workforce_pb2_grpc.WorkforceServiceServicer):
             if employee is not None:
                 response.employee.CopyFrom(employee_pb(employee))
             return response
+
+        return await self._guard(context, call)
+
+    # ---- pay -------------------------------------------------------------------------------
+
+    async def SetSalary(
+        self, request: pb.SetSalaryRequest, context: grpc.aio.ServicerContext
+    ) -> pb.SetSalaryResponse:
+        async def call() -> pb.SetSalaryResponse:
+            _person_only(request.tenant, "set a salary")
+            row = await self.employees.set_salary(
+                _tenant(request.tenant),
+                request.employee_id,
+                salary_from(request.salary_usd, request.period),
+                by=_actor(request.tenant),
+            )
+            return pb.SetSalaryResponse(employee=employee_pb(row))
 
         return await self._guard(context, call)

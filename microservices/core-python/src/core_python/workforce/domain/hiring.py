@@ -15,6 +15,7 @@ from decimal import Decimal
 from pydantic import BaseModel, Field
 
 from core_python.workforce.domain.employees import Limits, Tier, ToolGrant, VersionSpec
+from core_python.workforce.domain.pay import Salary
 
 EVERYONE: dict[str, Tier] = {
     "list_team": "R0",
@@ -46,6 +47,7 @@ class Hire(BaseModel):
     instructions: str = Field(default="", max_length=50_000)
     model: str = Field(min_length=1, max_length=200)
     max_cost_usd: Decimal = Field(default=Decimal("1.00"), gt=0, le=100)
+    salary: Salary | None = None
 
     def version(self) -> VersionSpec:
         return VersionSpec(

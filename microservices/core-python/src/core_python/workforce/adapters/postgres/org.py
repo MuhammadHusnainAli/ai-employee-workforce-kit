@@ -12,7 +12,12 @@ from psycopg.rows import DictRow
 from wfk_platform.db import Conn, Database
 from wfk_platform.outbox import enqueue, new_event
 
-from core_python.workforce.adapters.postgres.employees import Conflict, NotFound
+from core_python.workforce.adapters.postgres.employees import (
+    WITH_MODEL,
+    Conflict,
+    NotFound,
+    with_model,
+)
 from core_python.workforce.domain.org import InvalidPlacement, Member, check_placement
 
 
@@ -125,17 +130,18 @@ class Org:
     ) -> DictRow:
         try:
             async with self.db.tenant_tx(tenant) as conn:
-                return await place(
+                row = await place(
                     conn, self.source, tenant, employee_id, title=title,
                     department_id=department_id, manager_id=manager_id, is_co_ceo=is_co_ceo,
                     department_head=department_head,
                 )  # fmt: skip
+                return await with_model(conn, row)
         except errors.UniqueViolation:  # a co-CEO named at the same moment elsewhere
             raise InvalidPlacement("there is already a co-CEO") from None
 
     async def chart(self, tenant: str) -> tuple[list[DictRow], list[DictRow]]:
         async with self.db.tenant_tx(tenant) as conn:
-            people = await conn.execute("SELECT * FROM employees ORDER BY employee_id")
+            people = await conn.execute(WITH_MODEL + " ORDER BY e.employee_id")
             depts = await conn.execute("SELECT * FROM departments ORDER BY name, department_id")
             return list(await people.fetchall()), list(await depts.fetchall())
 
