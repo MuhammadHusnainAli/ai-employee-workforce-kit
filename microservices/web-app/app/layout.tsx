@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Atkinson_Hyperlegible_Next, Bricolage_Grotesque } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Fraunces } from "next/font/google";
 import { ActorPicker } from "@/components/bits";
 import { NavLinks } from "@/components/nav";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display" });
+const display = Fraunces({ subsets: ["latin"], variable: "--font-display", axes: ["opsz"] });
 const text = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-text" });
 
 export const metadata: Metadata = {
