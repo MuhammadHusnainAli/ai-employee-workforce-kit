@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, when } from "./api";
 import { Avatar, ErrorLine } from "./bits";
+import { useModelNames } from "./models";
+import { EmployeePopup } from "./profile";
 
 export interface Person {
     id: string;
@@ -56,11 +58,11 @@ export interface Org {
     hire_requests: HireRequest[];
 }
 
-const MODELS = [
-    { id: "local-mock", label: "Local test model (no key needed)" },
-    { id: "claude-haiku", label: "Claude Haiku" },
-    { id: "claude-sonnet", label: "Claude Sonnet" },
-];
+const MODEL_LABEL: Record<string, string> = {
+    "local-mock": "Local test model (no key needed)",
+    "claude-haiku": "Claude Haiku",
+    "claude-sonnet": "Claude Sonnet",
+};
 
 const slug = (s: string) =>
     s
@@ -146,6 +148,7 @@ function HireForm({ org, onDone }: { org: Org; onDone: () => void }) {
         salary_period: "year",
     });
     const [idTouched, setIdTouched] = useState(false);
+    const models = useModelNames();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [key] = useState(() => crypto.randomUUID());
@@ -231,7 +234,7 @@ function HireForm({ org, onDone }: { org: Org; onDone: () => void }) {
                             value={f.manager_id}
                             onChange={(e) => set("manager_id", e.target.value)}
                         >
-                            <option value="">You (the CEO)</option>
+                            <option value="">{hasCeo ? "The co-CEO" : "You (the CEO)"}</option>
                             {org.people.map((p) => (
                                 <option key={p.id} value={p.id}>
                                     {p.name}
@@ -285,9 +288,9 @@ function HireForm({ org, onDone }: { org: Org; onDone: () => void }) {
                 <label>
                     <span>Model</span>
                     <select value={f.model} onChange={(e) => set("model", e.target.value)}>
-                        {MODELS.map((m) => (
-                            <option key={m.id} value={m.id}>
-                                {m.label}
+                        {models.map((m) => (
+                            <option key={m} value={m}>
+                                {MODEL_LABEL[m] ?? m}
                             </option>
                         ))}
                     </select>
@@ -446,17 +449,23 @@ function Node({
     p,
     reports,
     depts,
+    onOpen,
 }: {
     p: Person;
     reports: Map<string, Person[]>;
     depts: Map<string, string>;
+    onOpen: (id: string) => void;
 }) {
     const below = reports.get(p.id) ?? [];
-    const [open, setOpen] = useState(true);
     return (
         <li>
-            <div className={`org-card${p.is_co_ceo ? " org-card-ceo" : ""}`}>
-                <Link href={`/employees?employee=${p.id}`} className="org-card-main">
+            <button
+                type="button"
+                className={`org-card${p.is_co_ceo ? " org-card-ceo" : ""}`}
+                onClick={() => onOpen(p.id)}
+                aria-label={`${p.name}: open their details`}
+            >
+                <span className="org-card-main">
                     <Avatar id={p.id} name={p.name} />
                     <span className="org-card-text">
                         <span className="org-card-name">{p.name}</span>
@@ -469,28 +478,17 @@ function Node({
                             </span>
                         )}
                     </span>
-                </Link>
+                </span>
                 <span className="org-card-tags">
                     {p.model && <span className="tag">{p.model}</span>}
                     {weekly(p) && <span className="tag tag-pay">{weekly(p)}</span>}
+                    {p.status === "paused" && <span className="chip chip-held">Paused</span>}
                 </span>
-                {p.status === "paused" && <span className="chip chip-held">Paused</span>}
-                {below.length > 0 && (
-                    <button
-                        type="button"
-                        className="org-toggle"
-                        aria-expanded={open}
-                        aria-label={`${open ? "Hide" : "Show"} the ${below.length} people reporting to ${p.name}`}
-                        onClick={() => setOpen(!open)}
-                    >
-                        {open ? "−" : "+"} {below.length}
-                    </button>
-                )}
-            </div>
-            {open && below.length > 0 && (
+            </button>
+            {below.length > 0 && (
                 <ul>
                     {below.map((c) => (
-                        <Node key={c.id} p={c} reports={reports} depts={depts} />
+                        <Node key={c.id} p={c} reports={reports} depts={depts} onOpen={onOpen} />
                     ))}
                 </ul>
             )}
@@ -515,7 +513,8 @@ function useOrg(initial: Org | null) {
 
 /** The organisation: only who reports to whom, from you down. */
 export function OrgView({ initial }: { initial: Org | null }) {
-    const { org, error } = useOrg(initial);
+    const { org, error, load } = useOrg(initial);
+    const [open, setOpen] = useState<string | null>(null);
 
     const { top, reports, depts } = useMemo(() => {
         const people = org?.people ?? [];
@@ -581,7 +580,13 @@ export function OrgView({ initial }: { initial: Org | null }) {
                         {top.length > 0 ? (
                             <ul>
                                 {top.map((p) => (
-                                    <Node key={p.id} p={p} reports={reports} depts={depts} />
+                                    <Node
+                                        key={p.id}
+                                        p={p}
+                                        reports={reports}
+                                        depts={depts}
+                                        onOpen={setOpen}
+                                    />
                                 ))}
                             </ul>
                         ) : (
@@ -590,6 +595,14 @@ export function OrgView({ initial }: { initial: Org | null }) {
                     </li>
                 </ul>
             </div>
+            {open && (
+                <EmployeePopup
+                    id={open}
+                    onClose={() => setOpen(null)}
+                    onOpen={setOpen}
+                    onChanged={load}
+                />
+            )}
         </>
     );
 }

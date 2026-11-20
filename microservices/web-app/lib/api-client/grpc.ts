@@ -17,6 +17,7 @@ const FILES = [
     "wfk/brain_service/v1/brain.proto",
     "wfk/workforce_service/v1/workforce.proto",
     "wfk/collaboration_service/v1/collaboration.proto",
+    "wfk/model_service/v1/models.proto",
 ];
 
 type Unary = (
@@ -86,6 +87,7 @@ export interface Backends {
     brain: Service;
     workforce: Service;
     collaboration: Service;
+    models: Service;
 }
 
 let backends: Backends | undefined;
@@ -113,6 +115,10 @@ export function realBackends(): Backends {
             collaboration: service(
                 "wfk.collaboration_service.v1.CollaborationService",
                 env.WFK_COLLAB_SERVICE_ADDR ?? "127.0.0.1:7001",
+            ),
+            models: service(
+                "wfk.model_service.v1.ModelService",
+                env.WFK_MODEL_SERVICE_ADDR ?? env.WFK_WORKFORCE_SERVICE_ADDR ?? "127.0.0.1:7001",
             ),
         };
     }
