@@ -28,7 +28,7 @@ function NewTask({
     preset: string;
 }) {
     const choices = [
-        ...employees.filter((e) => e.status !== "paused"),
+        ...employees.filter((e) => e.status === "active"),
         ...(employees.some((e) => e.id === DEMO.id) ? [] : [DEMO]),
     ];
     const [employee, setEmployee] = useState(preset || choices[0]?.id || DEMO.id);
