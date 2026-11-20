@@ -200,15 +200,39 @@ services:
         echo "buckets ready"
     restart: "no"
 
-  # Model Gateway: LiteLLM proxy, the only path to any LLM. Model names map to providers in
-  # local/litellm/config.yaml; provider keys come from deployments/.env.
+  # The Model Gateway's own database: created once, before the gateway starts.
+  model-gateway-db:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${WFK_PG_PASSWORD:-wfk}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        psql -h postgres -U ${WFK_PG_USER:-wfk} -d postgres -tAc
+        "SELECT 1 FROM pg_database WHERE datname = 'litellm_db'" | grep -q 1 ||
+        psql -h postgres -U ${WFK_PG_USER:-wfk} -d postgres -c "CREATE DATABASE litellm_db"
+    restart: "no"
+
+  # Model Gateway: LiteLLM proxy, the only path to any LLM. Built-in model names map to
+  # providers in local/litellm/config.yaml (keys from deployments/.env). Models added in the web
+  # app's Settings live in the gateway's own database, keys encrypted with LITELLM_SALT_KEY
+  # (keep it stable: changing it makes stored keys unreadable).
   model-gateway:
     <<: *restart
     image: ghcr.io/berriai/litellm:v1.108.10-lts
     command: ["--config", "/app/config.yaml", "--port", "4000"]
+    depends_on:
+      model-gateway-db:
+        condition: service_completed_successfully
     environment:
       LITELLM_MASTER_KEY: ${WFK_LITELLM_MASTER_KEY:-sk-wfk-local}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DATABASE_URL: postgresql://${WFK_PG_USER:-wfk}:${WFK_PG_PASSWORD:-wfk}@postgres:5432/litellm_db
+      STORE_MODEL_IN_DB: "True"
+      LITELLM_SALT_KEY: ${WFK_LITELLM_SALT_KEY:-sk-wfk-local-salt-change-me}
     ports:
       - "127.0.0.1:${WFK_MODEL_GATEWAY_PORT:-7024}:4000"
     volumes:
@@ -217,8 +241,8 @@ services:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')\""]
       interval: 5s
       timeout: 5s
-      retries: 30
-      start_period: 20s
+      retries: 60
+      start_period: 120s  # the first start applies the gateway's database migrations
 
   # Grafana LGTM: OTel collector, Prometheus, Loki, Tempo and Grafana in one container.
   observability:
@@ -249,9 +273,10 @@ services:
       WFK_BRAIN_DATABASE_URL: postgresql://wfk:wfk@postgres:5432/brain_db
       WFK_EVAL_DATABASE_URL: postgresql://wfk:wfk@postgres:5432/eval_db
       WFK_COLLAB_DATABASE_URL: postgresql://wfk:wfk@postgres:5432/collab_db
+      WFK_MODELS_DATABASE_URL: postgresql://wfk:wfk@postgres:5432/models_db
 
-  # The Python backend in one process: WorkforceService, RunService, BrainService and
-  # CollaborationService on 7001, the agent's Temporal workers (live, and evaluation queues
+  # The Python backend in one process: WorkforceService, RunService, BrainService,
+  # CollaborationService and ModelService on 7001, the agent's Temporal workers (live, and evaluation queues
   # apart), the Standup worker, brain ingest and nightly consolidation, evaluations, and every
   # outbox relay and inbox. Org tools reach the task module in core-rust (WFK_TASK_ADDRESS).
   # The model is local-mock through the gateway; set WFK_WORKER_MODEL=claude-haiku for a real

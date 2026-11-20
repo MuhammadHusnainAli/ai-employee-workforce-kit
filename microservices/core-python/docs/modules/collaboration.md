@@ -48,6 +48,12 @@ conversation with the same id, so its updates, discussion and summary read like 
 4. Summary by the co-CEO: where we are, where we go, at most 10 next steps with an owner (an employee or
    `person`), risks. With `assign_next_steps`, each employee's step becomes a task, once per standup and step.
 
+## When someone leaves
+The inbox consumer `collaboration-offboarding` reads `employee.offboarded` from the `EMPLOYEES` stream, once per
+event: a direct message from the person to each employee to inform (who left, the reason, and their new manager
+when theirs changed), keyed per leaver and recipient, and `CancelTask` for each of the leaver's open tasks (a
+task that finished meanwhile is left alone). A redelivery repeats nothing.
+
 ## Weekly reviews
 `WeeklyReview` is a Temporal workflow on queue `collab` (workflow id `weekly-review-<review id>`). The person asks;
 every active employee reports on the 7 days before; the person decides whether each one's work justified its

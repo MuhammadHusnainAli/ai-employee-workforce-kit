@@ -194,8 +194,9 @@ function AddModel({ onDone }: { onDone: () => void }) {
                 )}
             </div>
             <p className="meta">
-                The {kind.secret.toLowerCase()} goes to the Model Gateway, which stores it
-                encrypted. It is never shown again; only its last 4 characters are kept here.
+                The {kind.secret === "API key" ? "API key" : "auth token"} goes to the Model
+                Gateway, which stores it encrypted. It is never shown again; only its last 4
+                characters are kept here.
             </p>
             <ErrorLine error={error} />
             <div className="row-actions">

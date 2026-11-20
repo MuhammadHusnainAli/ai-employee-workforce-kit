@@ -366,8 +366,10 @@ export function EmployeePopup({
                             </div>
                             {p.last_review && (
                                 <p className="meta">
-                                    Last weekly review: lead said{" "}
-                                    {VERDICT[p.last_review.recommendation ?? ""] ?? "nothing"}
+                                    Last weekly review:{" "}
+                                    {p.last_review.recommended_by
+                                        ? `${p.last_review.recommended_by} recommended ${VERDICT[p.last_review.recommendation ?? ""] ?? "nothing"}`
+                                        : "reports to you directly, no recommendation"}
                                     {p.last_review.verdict
                                         ? `, you decided ${VERDICT[p.last_review.verdict]}`
                                         : ", not decided yet"}

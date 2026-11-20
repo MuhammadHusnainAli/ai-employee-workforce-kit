@@ -64,10 +64,12 @@ export async function removeModel(b: Backends, c: Caller, name: string) {
 }
 
 export async function testModel(b: Backends, c: Caller, name: string) {
-    const r = await b.models.call<Msg>("TestModel", {
-        tenant: tenant(c),
-        name: str(name, "name", { required: true, max: 63 }),
-    });
+    // A real model call: give it longer than the usual deadline.
+    const r = await b.models.call<Msg>(
+        "TestModel",
+        { tenant: tenant(c), name: str(name, "name", { required: true, max: 63 }) },
+        { deadlineMs: 20_000 },
+    );
     return {
         ok: Boolean(r.ok),
         reply: (r.reply as string) ?? "",

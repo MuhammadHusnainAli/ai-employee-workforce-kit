@@ -12,7 +12,12 @@ Defines AI employees: role, instructions, model policy, tool grants, knowledge b
 ## Owns
 - employees
 - employee_versions (immutable blueprints)
-- departments, titles, reporting lines and the one co-CEO (who reports to the person)
+- departments, titles, reporting lines and the one co-CEO (who reports to the person). Everyone else reports
+  to someone: once there is a co-CEO, no manager means the co-CEO, on create, hire and placing, and naming a
+  co-CEO moves everyone without a manager under it
+- time zones (IANA, `UTC` until set; a person sets them)
+- offboarding: an offboarded employee has left (never runs again, cannot be resumed, leaves the org chart, its
+  history stays); deleting removes an offboarded employee, its versions and model requests
 - hire_requests (an employee asks; only a person approves)
 - salaries: an amount per hour or per year, shown as a weekly figure (40 hours, or a year over 52 weeks). The
   salary is the bar an employee's week has to clear, not a budget: it never stops anyone working
@@ -29,8 +34,12 @@ Defines AI employees: role, instructions, model policy, tool grants, knowledge b
   `ListHireRequests`. A hire is one transaction: employee, version 1 with the default org tools, place.
 - pay (a person only): `SetSalary`; a hire may carry a salary. `Employee` carries the salary, its weekly figure
   and the active version's model, so the org chart shows who thinks with what and what they cost
+- leaving (a person only): `OffboardEmployee` (one transaction: its reports move to its manager, a department
+  it heads loses its head, its open model request is refused and those it was to decide go to the next
+  approver; `employee.offboarded` names who to inform: its reports, its peers and its leads up to the
+  department head, or the co-CEO) · `DeleteEmployee` (offboarded only) · `SetTimeZone`
 - models: `RequestModelChange` (an employee, for itself only; one open request each; models from
-  `WFK_ALLOWED_MODELS`) · `ListModelRequests` · `DecideModelRequest` (the approver or any person; anyone else
+  the models module's catalog, or `WFK_ALLOWED_MODELS` when it cannot be reached) · `ListModelRequests` · `DecideModelRequest` (the approver or any person; anyone else
   `PERMISSION_DENIED`). Approval copies the active version with the new model and publishes it in the same
   transaction; running tasks keep the version they started with.
 
@@ -38,7 +47,7 @@ Defines AI employees: role, instructions, model policy, tool grants, knowledge b
 | Direction | Subjects |
 |---|---|
 | In | `brain.version_promoted` |
-| Out | `employee.created` · `employee.version_published` · `employee.paused` · `employee.department_created` · `employee.placed` · `employee.hire_requested` · `employee.hire_decided` · `employee.salary_set` · `employee.model_requested` · `employee.model_decided` |
+| Out | `employee.created` · `employee.version_published` · `employee.paused` · `employee.department_created` · `employee.placed` · `employee.hire_requested` · `employee.hire_decided` · `employee.salary_set` · `employee.model_requested` · `employee.model_decided` · `employee.time_zone_set` · `employee.offboarded` · `employee.deleted` |
 
 ## Depends on
 - Evaluation Service (gate before publishing)

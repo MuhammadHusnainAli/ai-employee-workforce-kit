@@ -8,6 +8,9 @@ from typing import Any, Protocol
 
 import httpx
 
+#: How long a test call may take, at most (the web app waits a little longer).
+TEST_TIMEOUT_S = 15
+
 
 class GatewayError(Exception):
     """The gateway refused or could not be reached."""
@@ -82,6 +85,9 @@ class LiteLLMGateway:
                     "model": name,
                     "messages": [{"role": "user", "content": "Reply with the single word OK."}],
                     "max_tokens": 10,
+                    # One honest try: a bad endpoint or key should fail fast, not be retried.
+                    "num_retries": 0,
+                    "timeout": TEST_TIMEOUT_S,
                 },
             )
         except GatewayError as exc:
