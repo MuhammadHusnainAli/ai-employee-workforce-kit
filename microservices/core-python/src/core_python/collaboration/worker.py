@@ -132,6 +132,8 @@ async def run_workers(settings: Any, *, stop: Any, db: Any) -> None:
     from core_python.collaboration.adapters.postgres.reviews import Reviews
     from core_python.collaboration.adapters.postgres.standups import Standups
     from core_python.collaboration.app import STREAM, source
+    from core_python.collaboration.offboarding import CONSUMER as OFFBOARDING_CONSUMER
+    from core_python.collaboration.offboarding import OffboardingEvents
 
     client = await Client.connect(
         settings.temporal_address,
@@ -165,10 +167,22 @@ async def run_workers(settings: Any, *, stop: Any, db: Any) -> None:
             stop=stop,
         )
     )
+    # Someone left: tell the team and leads, stop the leaver's open work (once, via the inbox).
+    leavers = asyncio.create_task(
+        run_inbox_consumer(
+            db,
+            settings.nats_url,
+            stream="EMPLOYEES",
+            consumer=OFFBOARDING_CONSUMER,
+            subject="employee.offboarded",
+            handler=OffboardingEvents(conversations, tasks),
+            stop=stop,
+        )
+    )
     try:
         async with build_worker(client, activities, reviews=reviews):
             log.info("standup worker started")
             await stop.wait()
     finally:
         stop.set()
-        await asyncio.gather(inbox, return_exceptions=True)
+        await asyncio.gather(inbox, leavers, return_exceptions=True)
