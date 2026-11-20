@@ -2223,3 +2223,53 @@ a.btn.quiet {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* A lead's people who have nobody under them: a column below the lead, joined by a line down
+   the left side, instead of one more row across the page. The line starts inside the lead's card
+   (column width 12.25rem centred under a 10.5rem card: the line at 1rem sits within it). */
+.org-tree ul.org-stack {
+    flex-direction: column;
+    align-items: flex-start;
+    width: 12.25rem;
+    padding-top: 0.6rem;
+}
+
+.org-tree ul.org-stack::before {
+    left: 1rem;
+    height: 0.6rem;
+}
+
+.org-tree ul.org-stack > li {
+    align-items: flex-start;
+    padding: 0.5rem 0 0 1.75rem;
+}
+
+.org-tree ul.org-stack > li::before {
+    top: 0;
+    bottom: 0;
+    left: 1rem;
+    right: auto;
+    width: 0;
+    height: auto;
+    border-top: 0;
+    border-right: 0;
+    border-left: 2px solid var(--tree-line);
+    border-radius: 0;
+    display: block;
+}
+
+.org-tree ul.org-stack > li:last-child::before {
+    bottom: auto;
+    height: 2.1rem;
+}
+
+.org-tree ul.org-stack > li::after {
+    top: 2.1rem;
+    left: 1rem;
+    right: auto;
+    width: 0.75rem;
+    height: 0;
+    border-top: 2px solid var(--tree-line);
+    border-left: 0;
+    border-radius: 0;
+}

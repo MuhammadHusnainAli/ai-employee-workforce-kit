@@ -457,6 +457,9 @@ function Node({
     onOpen: (id: string) => void;
 }) {
     const below = reports.get(p.id) ?? [];
+    // People with nobody under them stack in a column below their lead, so a wide team stays
+    // readable without shrinking the whole chart.
+    const stack = below.length >= 2 && below.every((c) => !(reports.get(c.id)?.length ?? 0));
     return (
         <li>
             <button
@@ -486,7 +489,7 @@ function Node({
                 </span>
             </button>
             {below.length > 0 && (
-                <ul>
+                <ul className={stack ? "org-stack" : undefined}>
                     {below.map((c) => (
                         <Node key={c.id} p={c} reports={reports} depts={depts} onOpen={onOpen} />
                     ))}
