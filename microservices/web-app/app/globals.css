@@ -1877,3 +1877,9 @@ button.small {
         grid-template-columns: 1fr;
     }
 }
+
+/* The organisation page is the chart alone: give it the height of the window. */
+.org-chart-full {
+    min-height: calc(100vh - 9rem);
+    padding-top: 2rem;
+}

@@ -22,6 +22,7 @@ export function NavLinks() {
 
     const links = [
         { href: "/org", label: "Organisation" },
+        { href: "/company", label: "Company" },
         { href: "/employees", label: "Employees" },
         { href: "/reviews", label: "Weekly reports" },
         { href: "/tasks", label: "Tasks" },

@@ -498,11 +498,9 @@ function Node({
     );
 }
 
-export function OrgView({ initial }: { initial: Org | null }) {
+function useOrg(initial: Org | null) {
     const [org, setOrg] = useState<Org | null>(initial);
-    const [hiring, setHiring] = useState(false);
     const [error, setError] = useState<string | null>(null);
-
     const load = useCallback(() => {
         api<Org>("/org")
             .then((o) => {
@@ -512,15 +510,20 @@ export function OrgView({ initial }: { initial: Org | null }) {
             .catch((e: Error) => setError(e.message));
     }, []);
     useEffect(load, [load]);
+    return { org, error, load };
+}
 
-    const { ceo, top, reports, depts } = useMemo(() => {
+/** The organisation: only who reports to whom, from you down. */
+export function OrgView({ initial }: { initial: Org | null }) {
+    const { org, error } = useOrg(initial);
+
+    const { top, reports, depts } = useMemo(() => {
         const people = org?.people ?? [];
         const reports = new Map<string, Person[]>();
         for (const p of people) {
             if (p.manager_id) reports.set(p.manager_id, [...(reports.get(p.manager_id) ?? []), p]);
         }
         return {
-            ceo: people.find((p) => p.is_co_ceo) ?? null,
             top: people.filter((p) => !p.manager_id),
             reports,
             depts: new Map((org?.departments ?? []).map((d) => [d.id, d.name])),
@@ -540,8 +543,48 @@ export function OrgView({ initial }: { initial: Org | null }) {
     return (
         <>
             <header className="page-head">
+                <h1>Organisation</h1>
+            </header>
+            <ErrorLine error={error} />
+            <div className="org-chart org-chart-full" ref={chart} aria-busy={org === null}>
+                <ul className="org-tree">
+                    <li>
+                        <div className="org-card org-card-you">
+                            <span className="org-card-main">
+                                <Avatar id="you" name="You" />
+                                <span className="org-card-text">
+                                    <span className="org-card-name">You</span>
+                                    <span className="org-card-title">CEO</span>
+                                </span>
+                            </span>
+                        </div>
+                        {top.length > 0 ? (
+                            <ul>
+                                {top.map((p) => (
+                                    <Node key={p.id} p={p} reports={reports} depts={depts} />
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="meta">Nobody yet.</p>
+                        )}
+                    </li>
+                </ul>
+            </div>
+        </>
+    );
+}
+
+/** Running the company: give the co-CEO a goal, hire, decide hire requests, departments. */
+export function CompanyView({ initial }: { initial: Org | null }) {
+    const { org, error, load } = useOrg(initial);
+    const [hiring, setHiring] = useState(false);
+    const ceo = org?.people.find((p) => p.is_co_ceo) ?? null;
+
+    return (
+        <>
+            <header className="page-head">
                 <div>
-                    <h1>Organisation</h1>
+                    <h1>Company</h1>
                     <p className="lede">
                         You are the CEO. Your co-CEO runs the company day to day: give it a goal and
                         it hands the work down. Anything that costs money waits for you.
@@ -577,33 +620,6 @@ export function OrgView({ initial }: { initial: Org | null }) {
                     </div>
                 )
             )}
-            <section className="section" aria-labelledby="chart">
-                <h2 id="chart">Who reports to whom</h2>
-                <div className="org-chart" ref={chart} aria-busy={org === null}>
-                    <ul className="org-tree">
-                        <li>
-                            <div className="org-card org-card-you">
-                                <span className="org-card-main">
-                                    <Avatar id="you" name="You" />
-                                    <span className="org-card-text">
-                                        <span className="org-card-name">You</span>
-                                        <span className="org-card-title">CEO</span>
-                                    </span>
-                                </span>
-                            </div>
-                            {top.length > 0 ? (
-                                <ul>
-                                    {top.map((p) => (
-                                        <Node key={p.id} p={p} reports={reports} depts={depts} />
-                                    ))}
-                                </ul>
-                            ) : (
-                                <p className="meta">Nobody yet.</p>
-                            )}
-                        </li>
-                    </ul>
-                </div>
-            </section>
             <section className="section" aria-labelledby="depts">
                 <h2 id="depts">Departments</h2>
                 {org && org.departments.length > 0 && (
