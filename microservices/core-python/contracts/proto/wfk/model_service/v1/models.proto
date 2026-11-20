@@ -1,0 +1,102 @@
+syntax = "proto3";
+
+package wfk.model_service.v1;
+
+import "google/protobuf/timestamp.proto";
+import "wfk/common/v1/common.proto";
+
+// The models employees may think with, and the providers behind them. Owned by the models module
+// of core-python; callers copy this file.
+//
+// Credentials go to the Model Gateway, which stores them encrypted; this service never returns
+// them, only a hint (the last 4 characters). Built-in models come from the gateway's config file
+// and cannot be removed here. Only a person (actor kind HUMAN) adds, removes or tests a model.
+service ModelService {
+  // Every model: built in, then added, by name.
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+  // ALREADY_EXISTS when the name is taken (built in or added). INVALID_ARGUMENT for a bad name,
+  // a missing key or an endpoint that is not https. UNAVAILABLE when the gateway is down.
+  rpc AddModel(AddModelRequest) returns (AddModelResponse);
+  // FAILED_PRECONDITION for a built-in model, or while an employee still thinks with it.
+  rpc RemoveModel(RemoveModelRequest) returns (RemoveModelResponse);
+  // One tiny call through the gateway: does the model answer?
+  rpc TestModel(TestModelRequest) returns (TestModelResponse);
+}
+
+enum ProviderKind {
+  PROVIDER_KIND_UNSPECIFIED = 0;
+  // Anthropic with an API key (sk-ant-api...).
+  PROVIDER_KIND_ANTHROPIC = 1;
+  // Anthropic with an auth token, sent as a bearer token.
+  PROVIDER_KIND_ANTHROPIC_TOKEN = 2;
+  // Azure AI Foundry (models deployed in an AI Foundry resource).
+  PROVIDER_KIND_AZURE_AI_FOUNDRY = 3;
+  // Azure OpenAI (a deployment in an Azure OpenAI resource).
+  PROVIDER_KIND_AZURE_OPENAI = 4;
+  // OpenAI, or any OpenAI-compatible endpoint (set api_base).
+  PROVIDER_KIND_OPENAI = 5;
+  // Anything else the gateway's config file names (built in only).
+  PROVIDER_KIND_OTHER = 6;
+}
+
+message Model {
+  // What employees and runs use, such as "claude-sonnet" or "gpt-4o-azure".
+  string name = 1;
+  ProviderKind provider = 2;
+  // The provider's own model or deployment name.
+  string provider_model = 3;
+  string api_base = 4;
+  string api_version = 5;
+  // The last 4 characters of the key or token. Empty for built-in models.
+  string key_hint = 6;
+  bool built_in = 7;
+  string added_by = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message ListModelsRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+}
+
+message ListModelsResponse {
+  repeated Model models = 1;
+}
+
+message AddModelRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  // Lowercase letters, digits, ".", "_" and "-", 2 to 63 long, starting with a letter.
+  string name = 2;
+  ProviderKind provider = 3;
+  string provider_model = 4;
+  // Required for Azure (https); optional for OpenAI-compatible endpoints.
+  string api_base = 5;
+  // Azure OpenAI only. Empty: a current default.
+  string api_version = 6;
+  // The API key or auth token. Write-only: never returned.
+  string secret = 7;
+}
+
+message AddModelResponse {
+  Model model = 1;
+}
+
+message RemoveModelRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string name = 2;
+}
+
+message RemoveModelResponse {}
+
+message TestModelRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string name = 2;
+}
+
+message TestModelResponse {
+  bool ok = 1;
+  // What the model said (the first few words).
+  string reply = 2;
+  // Why it failed, when it did.
+  string error = 3;
+  int32 latency_ms = 4;
+}

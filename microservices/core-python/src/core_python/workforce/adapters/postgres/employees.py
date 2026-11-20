@@ -135,7 +135,10 @@ class Employees:
                     raise Conflict(f"employee {employee_id!r} exists with another name")
                 return existing
             await self._event(conn, tenant, "employee.created", {"employee_id": employee_id})
-            return row
+            from core_python.workforce.adapters.postgres.org import under_co_ceo
+
+            await under_co_ceo(conn, self.source, tenant, employee_id)
+            return await self._employee(conn, employee_id)
 
     async def get(self, tenant: str, employee_id: str) -> DictRow:
         async with self.db.tenant_tx(tenant) as conn:
@@ -206,9 +209,27 @@ class Employees:
             row = await set_salary(conn, self.source, tenant, employee_id, salary, by=by)
             return await with_model(conn, row)
 
+    async def set_time_zone(self, tenant: str, employee_id: str, time_zone: str) -> DictRow:
+        async with self.db.tenant_tx(tenant) as conn:
+            await self._employee(conn, employee_id, lock=True)
+            cur = await conn.execute(
+                "UPDATE employees SET time_zone = %s, updated_at = now()"
+                " WHERE employee_id = %s RETURNING *",
+                (time_zone, employee_id),
+            )
+            row = await cur.fetchone()
+            assert row is not None
+            await self._event(
+                conn, tenant, "employee.time_zone_set",
+                {"employee_id": employee_id, "time_zone": time_zone},
+            )  # fmt: skip
+            return await with_model(conn, row)
+
     async def set_status(self, tenant: str, employee_id: str, status: str) -> DictRow:
         async with self.db.tenant_tx(tenant) as conn:
             current = await self._employee(conn, employee_id, lock=True)
+            if current["status"] == "offboarded":
+                raise Precondition(f"{employee_id} has left the company")
             if current["status"] == status:
                 return current
             cur = await conn.execute(

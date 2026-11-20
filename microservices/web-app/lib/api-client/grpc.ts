@@ -17,6 +17,7 @@ const FILES = [
     "wfk/brain_service/v1/brain.proto",
     "wfk/workforce_service/v1/workforce.proto",
     "wfk/collaboration_service/v1/collaboration.proto",
+    "wfk/model_service/v1/models.proto",
 ];
 
 type Unary = (
@@ -55,13 +56,17 @@ function ctor(dotted: string): ClientCtor {
 
 /** A typed-enough unary caller: call("CreateTask", {...}) -> response object. */
 export interface Service {
-    call<T = Record<string, unknown>>(method: string, request: object): Promise<T>;
+    call<T = Record<string, unknown>>(
+        method: string,
+        request: object,
+        options?: { deadlineMs?: number },
+    ): Promise<T>;
 }
 
 export function service(dotted: string, address: string): Service {
     const client = new (ctor(dotted))(address, grpc.credentials.createInsecure());
     return {
-        call<T>(method: string, request: object): Promise<T> {
+        call<T>(method: string, request: object, options?: { deadlineMs?: number }): Promise<T> {
             const fn = (client as unknown as Record<string, Unary>)[method];
             if (typeof fn !== "function") {
                 return Promise.reject(new Error(`${dotted} has no method ${method}`));
@@ -71,7 +76,7 @@ export function service(dotted: string, address: string): Service {
                     client,
                     request,
                     new grpc.Metadata(),
-                    { deadline: Date.now() + DEADLINE_MS },
+                    { deadline: Date.now() + (options?.deadlineMs ?? DEADLINE_MS) },
                     (err, res) => (err ? reject(err) : resolve(res as T)),
                 );
             });
@@ -86,6 +91,7 @@ export interface Backends {
     brain: Service;
     workforce: Service;
     collaboration: Service;
+    models: Service;
 }
 
 let backends: Backends | undefined;
@@ -113,6 +119,10 @@ export function realBackends(): Backends {
             collaboration: service(
                 "wfk.collaboration_service.v1.CollaborationService",
                 env.WFK_COLLAB_SERVICE_ADDR ?? "127.0.0.1:7001",
+            ),
+            models: service(
+                "wfk.model_service.v1.ModelService",
+                env.WFK_MODEL_SERVICE_ADDR ?? env.WFK_WORKFORCE_SERVICE_ADDR ?? "127.0.0.1:7001",
             ),
         };
     }

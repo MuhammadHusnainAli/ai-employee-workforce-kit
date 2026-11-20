@@ -32,7 +32,8 @@ A run's employee comes from the workforce module (`WorkforceService`, on core-py
 and the run is pinned to it, so publishing a new version never changes a run already going. Role and instructions
 become the prompt; the model, tool grants (with risk tiers), auto-approved R2 tools and limits come from the version.
 Tools are those in `tool_catalog.py`; a grant for a tool this runtime cannot run yet is skipped. Employees defined in
-code (the demo `summariser`) are the fallback. Paused employees do not start runs.
+code (the demo `summariser`) are the fallback. Paused employees do not start runs; offboarded ones never
+run again (a run already going is stopped by the cancelling of its task).
 
 Org tools follow the org, not the version: a version that grants `list_team` was hired into the org, so it also
 gets any org tool added since (`ORG_BASELINE`, the same set hiring grants), without publishing a new version.

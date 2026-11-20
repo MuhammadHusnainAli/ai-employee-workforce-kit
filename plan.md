@@ -592,6 +592,39 @@ Notes for later:
 - A department head approves a model upgrade on its own authority, as asked. A spend cap that sends costly
   upgrades to the person instead is a small rule to add in `model_requests.approver_for` if wanted.
 
+## Phase Q: Offboarding, model settings and the employee pop-up
+
+Everyone reports to the co-CEO; offboarding that informs the team and its leads; deleting; models and providers
+added from the web app; a pop-up with everything about an employee. Design:
+[docs/superpowers/specs/2026-11-20-offboarding-models-profile-design.md](docs/superpowers/specs/2026-11-20-offboarding-models-profile-design.md).
+Branch: `build/offboarding-and-models`.
+
+| # | Task | Commit message |
+|---|---|---|
+| Q.1 | Everyone but the co-CEO has a manager; time zones | `Put everyone under the co-CEO and add time zones` |
+| Q.2 | Offboarding and deleting in workforce; offboarded never run | `Add offboarding and deleting employees` |
+| Q.3 | Collaboration informs the team and cancels open tasks | `Inform the team when someone is offboarded` |
+| Q.4 | `models` module over the gateway's model store | `Add a models module over the gateway` |
+| Q.5 | Web app: pop-up, offboard and delete, model settings | `Add employee pop-up, offboarding and model settings` |
+| Q.6 | Compose, end to end check, docs | `Run offboarding and model settings end to end` |
+
+### Phase Q outcome
+
+| | |
+|---|---|
+| Reporting lines | Everyone but the co-CEO reports to someone: no manager means the co-CEO (create, hire, place); naming a co-CEO adopts everyone without a manager; a migration moved existing ones. Time zones per employee |
+| Offboarding | `OffboardEmployee` in one transaction (reports move up, head cleared, model requests refused or re-routed, `employee.offboarded` with who to inform: reports, peers, leads up to the department head or co-CEO). Collaboration tells them and cancels open tasks once through its inbox. Offboarded employees never run, cannot be resumed and leave the chart. `DeleteEmployee` only after offboarding; versions stay immutable for everyone else |
+| Models | New module `models` (`models_db`, `wfk.model_service.v1`) over the gateway's model store (LiteLLM `STORE_MODEL_IN_DB`, keys encrypted with `LITELLM_SALT_KEY` in `litellm_db`): Anthropic (key or auth token), Azure AI Foundry, Azure OpenAI, OpenAI-compatible; add, test, remove (refused while someone thinks with it). Keys never reach our databases or the API. Workforce reads allowed models from the catalog |
+| Web app | Organisation: no collapse, a click opens the employee pop-up (place, pay, model, local time, what they are doing now, their week, last review, team, recent work; give a task, set time zone, offboard, delete), live while open. Employees: offboard and delete. Settings: models. 7 more REST routes |
+| Verified | core-python unit and integration suites (models 18, workforce 87 and the rest); web app 40 tests, typecheck, build; `just e2e` passes all six flows including `deployments/e2e/offboarding-and-models.sh` against the real gateway |
+
+Notes for later:
+
+- The Anthropic auth token is sent as a bearer token with Anthropic's OAuth beta header; it has not been tried
+  against a live token here. Settings' Test button shows at once whether it works.
+- The model catalog is installation-wide, like the gateway. Per-tenant catalogs need a gateway team and key per
+  tenant (Phase 10).
+
 ## Phase 8: Learning and evaluation (Brain steps 5 and 6)
 
 Consolidation workflow, credit assignment from `recall_log`, Evaluation Service on the harness `Evaluator`, skills

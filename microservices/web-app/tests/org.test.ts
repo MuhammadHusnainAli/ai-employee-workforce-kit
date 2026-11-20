@@ -37,6 +37,7 @@ function backends(over: Partial<Record<keyof Backends, Service>> = {}): Backends
         brain: fake(),
         workforce: fake(),
         collaboration: fake(),
+        models: fake(),
         ...over,
     };
 }

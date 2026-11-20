@@ -19,3 +19,7 @@ class Settings(ServiceSettings):
 
     def models(self) -> tuple[str, ...]:
         return tuple(m.strip() for m in self.allowed_models.split(",") if m.strip())
+
+    # The models module (ModelService): the catalog of models employees may ask for. Unset: the
+    # configured list above only.
+    models_address: str = ""

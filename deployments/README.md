@@ -50,7 +50,7 @@ service from its folder (`cd microservices/<service> && just run`) on its usual 
 | NATS JetStream | `nats://127.0.0.1:7020`, monitoring <http://127.0.0.1:7021> | none |
 | Valkey | `redis://127.0.0.1:7022` | none |
 | SeaweedFS (S3 API) | <http://127.0.0.1:7023>, buckets `wfk-artifacts`, `wfk-payloads`, `wfk-backups` | `wfk-local-access` / `wfk-local-secret` |
-| Model Gateway (LiteLLM, OpenAI format) | <http://127.0.0.1:7024/v1>, models `local-mock` (no key), `claude-haiku`, `claude-sonnet` | bearer `sk-wfk-local`; provider keys in `deployments/.env` |
+| Model Gateway (LiteLLM, OpenAI format) | <http://127.0.0.1:7024/v1>, models `local-mock` (no key), `claude-haiku`, `claude-sonnet` | bearer `sk-wfk-local`; built-in provider keys in `deployments/.env`; models added in Settings are stored in the gateway's `litellm_db`, keys encrypted with `WFK_LITELLM_SALT_KEY` |
 | Grafana (LGTM) | <http://127.0.0.1:7025> | `admin` / `admin` |
 | OTLP | gRPC `127.0.0.1:7026`, HTTP `127.0.0.1:7027` | none |
 

@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, when } from "./api";
 import { Avatar, ErrorLine } from "./bits";
+import { useModelNames } from "./models";
 import { type Org, weekly } from "./org";
 
 export interface Employee {
     id: string;
     name: string;
-    status: "active" | "paused";
+    status: "active" | "paused" | "offboarded";
     active_version: number;
     created_at: string | null;
 }
@@ -38,11 +39,11 @@ const TOOLS = [
     { name: "char_count", what: "Count the characters in a text" },
     { name: "current_time", what: "Tell the current date and time" },
 ];
-const MODELS = [
-    { id: "local-mock", label: "Local test model (no key needed)" },
-    { id: "claude-haiku", label: "Claude Haiku" },
-    { id: "claude-sonnet", label: "Claude Sonnet" },
-];
+const MODEL_LABEL: Record<string, string> = {
+    "local-mock": "Local test model (no key needed)",
+    "claude-haiku": "Claude Haiku",
+    "claude-sonnet": "Claude Sonnet",
+};
 
 const slug = (name: string) =>
     name
@@ -87,6 +88,7 @@ function EmployeeForm({
     onCancel: () => void;
 }) {
     const [d, setD] = useState<Draft>(start);
+    const models = useModelNames();
     const [idTouched, setIdTouched] = useState(editing);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -178,9 +180,9 @@ function EmployeeForm({
                 <label>
                     <span>Model</span>
                     <select value={d.model} onChange={(e) => set("model", e.target.value)}>
-                        {MODELS.map((m) => (
-                            <option key={m.id} value={m.id}>
-                                {m.label}
+                        {models.map((m) => (
+                            <option key={m} value={m}>
+                                {MODEL_LABEL[m] ?? m}
                             </option>
                         ))}
                     </select>
@@ -465,6 +467,35 @@ function EmployeeDetail({
         }
     }
 
+    function offboard() {
+        const reason = window.prompt(
+            `Offboard ${e.name}? They stop working now, their open tasks are cancelled, their ` +
+                "reports move to their manager, and their team and leads are told.\n\n" +
+                "Reason (optional, shared with the team):",
+            "",
+        );
+        if (reason === null) return;
+        setError(null);
+        api(`/employees/${e.id}/offboard`, { method: "POST", body: { reason: reason.trim() } })
+            .then(onChange)
+            .catch((err: Error) => setError(err.message));
+    }
+
+    function remove() {
+        if (
+            !window.confirm(
+                `Delete ${e.name} for good? Their past tasks and reports keep their name. ` +
+                    "This cannot be undone.",
+            )
+        ) {
+            return;
+        }
+        setError(null);
+        api(`/employees/${e.id}`, { method: "DELETE" })
+            .then(onChange)
+            .catch((err: Error) => setError(err.message));
+    }
+
     const v = detail?.active_version;
     const title = place?.title || (place?.is_co_ceo ? "Co-CEO" : "");
     return (
@@ -481,8 +512,20 @@ function EmployeeDetail({
                         Version {e.active_version || "none yet"}, created {when(e.created_at)}.
                     </p>
                 </div>
-                <span className={e.status === "paused" ? "chip chip-held" : "chip chip-on"}>
-                    {e.status === "paused" ? "Paused" : "Working"}
+                <span
+                    className={
+                        e.status === "offboarded"
+                            ? "chip chip-gone"
+                            : e.status === "paused"
+                              ? "chip chip-held"
+                              : "chip chip-on"
+                    }
+                >
+                    {e.status === "offboarded"
+                        ? "Offboarded"
+                        : e.status === "paused"
+                          ? "Paused"
+                          : "Working"}
                 </span>
             </header>
             <div className="person-pay">
@@ -529,9 +572,20 @@ function EmployeeDetail({
                         Change
                     </button>
                 )}
-                <button type="button" className="quiet" onClick={toggle}>
-                    {e.status === "paused" ? "Resume" : "Pause"}
-                </button>
+                {e.status !== "offboarded" && (
+                    <button type="button" className="quiet" onClick={toggle}>
+                        {e.status === "paused" ? "Resume" : "Pause"}
+                    </button>
+                )}
+                {e.status === "offboarded" ? (
+                    <button type="button" className="danger" onClick={remove}>
+                        Delete
+                    </button>
+                ) : (
+                    <button type="button" className="danger" onClick={offboard}>
+                        Offboard
+                    </button>
+                )}
             </div>
             <ErrorLine error={error} />
             {v ? (
@@ -690,6 +744,9 @@ export function EmployeesView({ initial }: { initial: Employee[] | null }) {
                                             </span>
                                             {e.status === "paused" && (
                                                 <span className="chip chip-held">Paused</span>
+                                            )}
+                                            {e.status === "offboarded" && (
+                                                <span className="chip chip-gone">Left</span>
                                             )}
                                         </button>
                                     </li>

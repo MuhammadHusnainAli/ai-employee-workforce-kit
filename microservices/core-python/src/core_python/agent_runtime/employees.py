@@ -170,6 +170,10 @@ class WorkforceDirectory:
                 raise  # unavailable: the activity retries
             if version == 0 and got.status == workforce_pb2.EMPLOYEE_STATUS_PAUSED:
                 raise EmployeeUnavailable(f"employee {employee_id!r} is paused")
+            if got.status == workforce_pb2.EMPLOYEE_STATUS_OFFBOARDED:
+                # Left the company: no new run. A run already going is stopped by cancelling its
+                # task (collaboration does that when it hears employee.offboarded).
+                raise EmployeeUnavailable(f"employee {employee_id!r} has left the company")
             cached = (got.version, emp.employee.name)
             self.cache[(tenant_id, employee_id, got.version.version)] = cached
         return spec_from_version(cached[0], cached[1], self.catalog)

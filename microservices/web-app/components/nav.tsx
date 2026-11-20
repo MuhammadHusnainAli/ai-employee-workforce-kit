@@ -30,6 +30,7 @@ export function NavLinks() {
         { href: "/conversations", label: "Conversations" },
         { href: "/standups", label: "Standups" },
         { href: "/brain", label: "Brain" },
+        { href: "/settings", label: "Settings" },
     ];
     return (
         <nav aria-label="Main">

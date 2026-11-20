@@ -1,6 +1,6 @@
 """Wiring: one gRPC server on one port with health, WorkforceService, RunService,
-BrainService and CollaborationService. Clients keep the same services and messages; only the
-address is shared."""
+BrainService, CollaborationService and ModelService. Clients keep the same services and
+messages; only the address is shared."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from core_python.brain import app as brain_app
 from core_python.brain.app import embedder, pinned_cache
 from core_python.brain.recall import Recall
 from core_python.collaboration import app as collab_app
+from core_python.models import app as models_app
 from core_python.workforce import app as workforce_app
 
 
@@ -29,6 +30,7 @@ class Databases:
     brain: Database
     eval: Database
     collab: Database
+    models: Database
 
     @classmethod
     def from_settings(cls, s: config.Settings) -> Databases:
@@ -39,6 +41,7 @@ class Databases:
             brain=Database(s.brain_database_url, tenant_role=role),
             eval=Database(s.eval_database_url, tenant_role=role),
             collab=Database(s.collab_database_url, tenant_role=role),
+            models=Database(s.models_database_url, tenant_role=role),
         )
 
     def all(self) -> dict[str, Database]:
@@ -48,6 +51,7 @@ class Databases:
             "brain": self.brain,
             "eval": self.eval,
             "collab": self.collab,
+            "models": self.models,
         }
 
     async def open(self, *, wait: bool = True) -> None:
@@ -79,6 +83,7 @@ def create_server(
     recall = Recall(dbs.brain, embedder(brain_settings), pinned_cache(brain_settings))
     brain_app.add_services(server, brain_settings, recall)
     collab_app.add_services(server, config.collaboration(s), dbs.collab)
+    models_app.add_services(server, config.models(s), dbs.models)
 
     bound = server.add_insecure_port(f"{s.host}:{s.port if port is None else port}")
     return server, health, bound

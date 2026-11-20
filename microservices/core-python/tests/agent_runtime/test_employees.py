@@ -41,6 +41,7 @@ class Workforce(workforce_pb2_grpc.WorkforceServiceServicer):
         self.versions = {1: version(1, "Be brief."), 2: version(2, "Be very brief.")}
         self.active = 1
         self.paused = False
+        self.offboarded = False
         self.calls = 0
 
     async def GetVersion(self, request, context):
@@ -49,6 +50,8 @@ class Workforce(workforce_pb2_grpc.WorkforceServiceServicer):
             await context.abort(grpc.StatusCode.NOT_FOUND, "no such employee")
         v = self.versions[request.version or self.active]
         status = pb.EMPLOYEE_STATUS_PAUSED if self.paused else pb.EMPLOYEE_STATUS_ACTIVE
+        if self.offboarded:
+            status = pb.EMPLOYEE_STATUS_OFFBOARDED
         return pb.GetVersionResponse(version=v, status=status)
 
     async def GetEmployee(self, request, context):
@@ -100,6 +103,16 @@ async def test_paused_and_unknown_employees(served: tuple[Workforce, str]) -> No
         await d.get("bob", tenant_id=TENANT)
     with pytest.raises(EmployeeNotFound):
         await d.get("ana")  # no tenant, no lookup
+
+
+async def test_an_offboarded_employee_never_runs_again(served: tuple[Workforce, str]) -> None:
+    fake, address = served
+    d = WorkforceDirectory(address, CATALOG)
+    fake.offboarded = True
+    with pytest.raises(EmployeeUnavailable, match="left the company"):
+        await d.get("ana", tenant_id=TENANT)
+    with pytest.raises(EmployeeUnavailable, match="left the company"):
+        await d.get("ana", tenant_id=TENANT, version=2)  # not cached yet: refused too
 
 
 async def test_the_chain_falls_back_to_employees_in_code(served: tuple[Workforce, str]) -> None:
