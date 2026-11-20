@@ -24,6 +24,8 @@ EVERYONE: dict[str, Tier] = {
     "ask_colleague": "R1",
     "delegate_task": "R1",
     "wait_for_reports": "R0",
+    "request_model_change": "R1",
+    "decide_model_request": "R1",
 }
 CO_CEO_ONLY: dict[str, Tier] = {"request_hire": "R1", "start_standup": "R1"}
 
