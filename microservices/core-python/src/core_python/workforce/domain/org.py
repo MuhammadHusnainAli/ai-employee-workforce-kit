@@ -1,8 +1,9 @@
 """The org chart: who reports to whom, the co-CEO, who may hand work to whom. No I/O.
 
 The person who owns the workspace is the CEO and is not an employee. Exactly one employee may be
-the co-CEO; it reports to the person (no manager). Anyone else without a manager also reports to
-the person directly.
+the co-CEO; it reports to the person (no manager). Everyone else reports to someone: once there is
+a co-CEO, an employee placed without a manager goes under the co-CEO. Before the first co-CEO is
+named, people may report to the person; naming the co-CEO moves them under it.
 """
 
 from __future__ import annotations
@@ -26,6 +27,24 @@ class Member(BaseModel):
     manager_id: str | None = None
     is_co_ceo: bool = False
     status: str = "active"
+
+
+def co_ceo(members: dict[str, Member], *, other_than: str = "") -> str | None:
+    """The co-CEO's id, when there is one other than `other_than`."""
+    return next(
+        (m.employee_id for m in members.values() if m.is_co_ceo and m.employee_id != other_than),
+        None,
+    )
+
+
+def manager_for(
+    members: dict[str, Member], who: str, manager_id: str | None, *, is_co_ceo: bool
+) -> str | None:
+    """The manager `who` gets: the one asked for, else the co-CEO (None only for the co-CEO, or
+    while there is no co-CEO yet)."""
+    if is_co_ceo or manager_id:
+        return manager_id
+    return co_ceo(members, other_than=who)
 
 
 def below(members: dict[str, Member], manager_id: str) -> set[str]:

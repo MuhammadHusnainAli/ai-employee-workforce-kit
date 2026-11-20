@@ -59,5 +59,12 @@ class VersionSpec(BaseModel):
         return self
 
 
+def valid_time_zone(name: str) -> bool:
+    """An IANA time zone name, such as Asia/Karachi or UTC."""
+    from zoneinfo import available_timezones
+
+    return name in available_timezones()
+
+
 def valid_employee_id(employee_id: str) -> bool:
     return bool(EMPLOYEE_ID.match(employee_id))

@@ -31,6 +31,7 @@ from core_python.workforce.domain.employees import (
     ToolGrant,
     VersionSpec,
     valid_employee_id,
+    valid_time_zone,
 )
 from core_python.workforce.domain.hiring import Hire
 from core_python.workforce.domain.model_requests import InvalidModelRequest
@@ -132,6 +133,7 @@ def employee_pb(row: DictRow) -> pb.Employee:
             else ""
         ),
         model=row.get("model") or "",
+        time_zone=row.get("time_zone") or "UTC",
     )
 
 
@@ -610,5 +612,20 @@ class WorkforceServicer(workforce_pb2_grpc.WorkforceServiceServicer):
             if version is not None:
                 response.version.CopyFrom(version_pb(version))
             return response
+
+        return await self._guard(context, call)
+
+    async def SetTimeZone(
+        self, request: pb.SetTimeZoneRequest, context: grpc.aio.ServicerContext
+    ) -> pb.SetTimeZoneResponse:
+        async def call() -> pb.SetTimeZoneResponse:
+            _person_only(request.tenant, "set a time zone")
+            tz = request.time_zone.strip()
+            if not valid_time_zone(tz):
+                raise BadRequest("time_zone must be an IANA name, such as Asia/Karachi or UTC")
+            row = await self.employees.set_time_zone(
+                _tenant(request.tenant), request.employee_id, tz
+            )
+            return pb.SetTimeZoneResponse(employee=employee_pb(row))
 
         return await self._guard(context, call)

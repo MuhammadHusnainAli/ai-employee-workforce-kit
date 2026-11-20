@@ -126,6 +126,11 @@ class WorkforceServiceStub:
                 request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryRequest.SerializeToString,
                 response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryResponse.FromString,
                 _registered_method=True)
+        self.SetTimeZone = channel.unary_unary(
+                '/wfk.workforce_service.v1.WorkforceService/SetTimeZone',
+                request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneRequest.SerializeToString,
+                response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneResponse.FromString,
+                _registered_method=True)
         self.RequestModelChange = channel.unary_unary(
                 '/wfk.workforce_service.v1.WorkforceService/RequestModelChange',
                 request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.RequestModelChangeRequest.SerializeToString,
@@ -276,6 +281,13 @@ class WorkforceServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def SetTimeZone(self, request, context):
+        """Where the employee works from: an IANA time zone. Only a person sets it.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def RequestModelChange(self, request, context):
         """Models. An employee asks to think with another model, for itself only. The approver is fixed
         when it asks: the head of its department, else the co-CEO, else the person. FAILED_PRECONDITION
@@ -391,6 +403,11 @@ def add_WorkforceServiceServicer_to_server(servicer, server):
                     servicer.SetSalary,
                     request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryRequest.FromString,
                     response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryResponse.SerializeToString,
+            ),
+            'SetTimeZone': grpc.unary_unary_rpc_method_handler(
+                    servicer.SetTimeZone,
+                    request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneRequest.FromString,
+                    response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneResponse.SerializeToString,
             ),
             'RequestModelChange': grpc.unary_unary_rpc_method_handler(
                     servicer.RequestModelChange,
@@ -896,6 +913,33 @@ class WorkforceService:
             '/wfk.workforce_service.v1.WorkforceService/SetSalary',
             wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryRequest.SerializeToString,
             wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SetTimeZone(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.workforce_service.v1.WorkforceService/SetTimeZone',
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneRequest.SerializeToString,
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneResponse.FromString,
             options,
             channel_credentials,
             insecure,

@@ -49,6 +49,8 @@ service WorkforceService {
   // Pay. A salary is the bar an employee's work has to clear each week. Only a person sets it;
   // anyone else gets PERMISSION_DENIED. An empty salary_usd clears it.
   rpc SetSalary(SetSalaryRequest) returns (SetSalaryResponse);
+  // Where the employee works from: an IANA time zone. Only a person sets it.
+  rpc SetTimeZone(SetTimeZoneRequest) returns (SetTimeZoneResponse);
 
   // Models. An employee asks to think with another model, for itself only. The approver is fixed
   // when it asks: the head of its department, else the co-CEO, else the person. FAILED_PRECONDITION
@@ -96,7 +98,7 @@ message Employee {
   string title = 6;
   // Empty when the employee is in no department.
   string department_id = 7;
-  // Empty: reports to the person.
+  // Empty: reports to the person (only the co-CEO, or anyone before a co-CEO is named).
   string manager_id = 8;
   bool is_co_ceo = 9;
   // US dollars as a decimal string, per salary_period. Empty when no salary is set.
@@ -107,6 +109,8 @@ message Employee {
   string weekly_salary_usd = 12;
   // The active version's model. Empty before the first version.
   string model = 13;
+  // IANA time zone, such as Asia/Karachi. UTC until set.
+  string time_zone = 14;
 }
 
 message Department {
@@ -238,7 +242,7 @@ message PlaceEmployeeRequest {
   string title = 3;
   // Empty: no department.
   string department_id = 4;
-  // Empty: reports to the person.
+  // Empty: the co-CEO (the person, for the co-CEO itself).
   string manager_id = 5;
   bool is_co_ceo = 6;
   // Make this employee the head of department_id.
@@ -431,4 +435,15 @@ message DecideModelRequestResponse {
   ModelRequest request = 1;
   // Set when approved: the version with the new model, now active.
   EmployeeVersion version = 2;
+}
+
+message SetTimeZoneRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string employee_id = 2;
+  // An IANA name, such as Asia/Karachi, Europe/London or UTC.
+  string time_zone = 3;
+}
+
+message SetTimeZoneResponse {
+  Employee employee = 1;
 }

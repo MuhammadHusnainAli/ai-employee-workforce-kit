@@ -18,7 +18,13 @@ from core_python.workforce.adapters.postgres.employees import (
     NotFound,
     with_model,
 )
-from core_python.workforce.domain.org import InvalidPlacement, Member, check_placement
+from core_python.workforce.domain.org import (
+    InvalidPlacement,
+    Member,
+    check_placement,
+    co_ceo,
+    manager_for,
+)
 
 
 async def lock_org(conn: Conn, tenant: str) -> None:
@@ -50,6 +56,7 @@ async def place(
     people = await members(conn)
     if employee_id not in people:
         raise NotFound(f"no employee {employee_id!r}")
+    manager_id = manager_for(people, employee_id, manager_id, is_co_ceo=is_co_ceo)
     check_placement(people, employee_id, manager_id, is_co_ceo=is_co_ceo)
     if department_id is not None:
         cur = await conn.execute(
@@ -76,7 +83,48 @@ async def place(
         "manager_id": manager_id, "is_co_ceo": is_co_ceo, "department_head": department_head,
     }  # fmt: skip
     await enqueue(conn, new_event("employee.placed", source, tenant, data, subject=employee_id))
+    if is_co_ceo:
+        await adopt(conn, source, tenant, employee_id)
     return row
+
+
+async def adopt(conn: Conn, source: str, tenant: str, ceo_id: str) -> list[str]:
+    """Move everyone without a manager (but the co-CEO) under the co-CEO, with an event each."""
+    cur = await conn.execute(
+        "UPDATE employees SET manager_id = %s, updated_at = now()"
+        " WHERE manager_id IS NULL AND NOT is_co_ceo AND employee_id <> %s"
+        " RETURNING employee_id, title, department_id",
+        (ceo_id, ceo_id),
+    )
+    moved = list(await cur.fetchall())
+    for r in moved:
+        data = {
+            "employee_id": r["employee_id"], "title": r["title"],
+            "department_id": r["department_id"], "manager_id": ceo_id, "is_co_ceo": False,
+            "department_head": False,
+        }  # fmt: skip
+        await enqueue(
+            conn, new_event("employee.placed", source, tenant, data, subject=r["employee_id"])
+        )
+    return [r["employee_id"] for r in moved]
+
+
+async def under_co_ceo(conn: Conn, source: str, tenant: str, employee_id: str) -> None:
+    """A new employee with no place yet goes under the co-CEO, when there is one."""
+    await lock_org(conn, tenant)
+    ceo = co_ceo(await members(conn), other_than=employee_id)
+    if ceo is None:
+        return
+    await conn.execute(
+        "UPDATE employees SET manager_id = %s, updated_at = now()"
+        " WHERE employee_id = %s AND manager_id IS NULL",
+        (ceo, employee_id),
+    )
+    data = {
+        "employee_id": employee_id, "title": "", "department_id": None, "manager_id": ceo,
+        "is_co_ceo": False, "department_head": False,
+    }  # fmt: skip
+    await enqueue(conn, new_event("employee.placed", source, tenant, data, subject=employee_id))
 
 
 class Org:
