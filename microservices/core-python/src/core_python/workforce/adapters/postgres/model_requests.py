@@ -4,6 +4,7 @@ their events all commit together, so an approved request always has its version.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from psycopg import errors
@@ -57,10 +58,19 @@ def _with_model(version: DictRow, model: str) -> VersionSpec:
 
 
 class ModelRequests:
-    def __init__(self, db: Database, source: str, allowed: tuple[str, ...]) -> None:
+    def __init__(
+        self,
+        db: Database,
+        source: str,
+        allowed: tuple[str, ...] | Callable[[], Awaitable[tuple[str, ...]]],
+    ) -> None:
         self.db = db
         self.source = source
+        #: The models one may ask for: a fixed list, or the model catalog asked each time.
         self.allowed = allowed
+
+    async def _allowed(self) -> tuple[str, ...]:
+        return self.allowed if isinstance(self.allowed, tuple) else await self.allowed()
 
     async def _event(self, conn: Conn, tenant: str, type: str, data: dict[str, Any]) -> None:
         await enqueue(conn, new_event(type, self.source, tenant, data, subject=data["employee_id"]))
@@ -69,6 +79,7 @@ class ModelRequests:
         self, tenant: str, key: str, employee_id: str, to_model: str, reason: str
     ) -> DictRow:
         """Ask for `to_model`. The same key returns the same request."""
+        allowed = await self._allowed()
         try:
             async with self.db.tenant_tx(tenant) as conn:
                 cur = await conn.execute(
@@ -81,7 +92,7 @@ class ModelRequests:
                     return seen
                 await lock_org(conn, tenant)
                 current = await _active_version(conn, employee_id)
-                check_request(current["model"], to_model, reason, self.allowed)
+                check_request(current["model"], to_model, reason, allowed)
                 cur = await conn.execute("SELECT department_id, head_employee_id FROM departments")
                 heads = {r["department_id"]: r["head_employee_id"] for r in await cur.fetchall()}
                 approver = approver_for(await members(conn), heads, employee_id)

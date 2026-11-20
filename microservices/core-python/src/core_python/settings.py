@@ -15,6 +15,7 @@ from core_python.agent_runtime.settings import Settings as RuntimeSettings
 from core_python.brain.settings import Settings as BrainSettings
 from core_python.collaboration.settings import Settings as CollabSettings
 from core_python.evaluation.settings import Settings as EvalSettings
+from core_python.models.settings import Settings as ModelsSettings
 from core_python.workforce.settings import Settings as WorkforceSettings
 
 PG = "postgresql://wfk:wfk@127.0.0.1:7017"
@@ -34,6 +35,7 @@ class Settings(ServiceSettings):
     brain_database_url: str = f"{PG}/brain_db"
     eval_database_url: str = f"{PG}/eval_db"
     collab_database_url: str = f"{PG}/collab_db"
+    models_database_url: str = f"{PG}/models_db"
     # Where `core-python migrate` finds migrations/<module>/.
     migrations_dir: str = "migrations"
 
@@ -51,7 +53,9 @@ class Settings(ServiceSettings):
 
 
 def workforce(s: Settings) -> WorkforceSettings:
-    return WorkforceSettings(database_url=s.workforce_database_url, port=s.port)
+    return WorkforceSettings(
+        database_url=s.workforce_database_url, port=s.port, models_address=s.self_address
+    )
 
 
 def runtime(s: Settings) -> RuntimeSettings:
@@ -80,4 +84,10 @@ def collaboration(s: Settings) -> CollabSettings:
         workforce_address=s.self_address,
         task_address=s.task_address,
         runs_address=s.self_address,
+    )
+
+
+def models(s: Settings) -> ModelsSettings:
+    return ModelsSettings(
+        database_url=s.models_database_url, port=s.port, workforce_address=s.self_address
     )

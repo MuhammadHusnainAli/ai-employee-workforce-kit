@@ -8,6 +8,7 @@ from wfk.workforce_service.v1 import workforce_pb2_grpc
 from wfk_platform import GrpcHealth, HealthRegistry, add_health
 from wfk_platform.db import Database
 
+from core_python.workforce.adapters.models import CatalogModels
 from core_python.workforce.adapters.postgres.employees import Employees
 from core_python.workforce.adapters.postgres.hiring import Hiring
 from core_python.workforce.adapters.postgres.model_requests import ModelRequests
@@ -44,7 +45,13 @@ def add_services(server: grpc.aio.Server, settings: Settings, db: Database) -> N
         Employees(db, source),
         Org(db, source),
         Hiring(db, source),
-        ModelRequests(db, source, settings.models()),
+        ModelRequests(
+            db,
+            source,
+            CatalogModels(settings.models_address, settings.models())
+            if settings.models_address
+            else settings.models(),
+        ),
         Offboarding(db, source),
     )
     workforce_pb2_grpc.add_WorkforceServiceServicer_to_server(servicer, server)

@@ -45,6 +45,7 @@ MODULES = {
     "brain": "brain_database_url",
     "evaluation": "eval_database_url",
     "collaboration": "collab_database_url",
+    "models": "models_database_url",
 }
 
 Part = Callable[[asyncio.Event], Awaitable[None]]
