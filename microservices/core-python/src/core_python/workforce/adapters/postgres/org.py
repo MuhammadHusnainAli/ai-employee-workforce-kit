@@ -189,7 +189,9 @@ class Org:
 
     async def chart(self, tenant: str) -> tuple[list[DictRow], list[DictRow]]:
         async with self.db.tenant_tx(tenant) as conn:
-            people = await conn.execute(WITH_MODEL + " ORDER BY e.employee_id")
+            people = await conn.execute(
+                WITH_MODEL + " WHERE e.status <> 'offboarded' ORDER BY e.employee_id"
+            )
             depts = await conn.execute("SELECT * FROM departments ORDER BY name, department_id")
             return list(await people.fetchall()), list(await depts.fetchall())
 

@@ -228,6 +228,8 @@ class Employees:
     async def set_status(self, tenant: str, employee_id: str, status: str) -> DictRow:
         async with self.db.tenant_tx(tenant) as conn:
             current = await self._employee(conn, employee_id, lock=True)
+            if current["status"] == "offboarded":
+                raise Precondition(f"{employee_id} has left the company")
             if current["status"] == status:
                 return current
             cur = await conn.execute(

@@ -24,6 +24,7 @@ from core_python.workforce.adapters.postgres.employees import (
 )
 from core_python.workforce.adapters.postgres.hiring import Hiring
 from core_python.workforce.adapters.postgres.model_requests import ModelRequests, NotAllowed
+from core_python.workforce.adapters.postgres.offboarding import Offboarding
 from core_python.workforce.adapters.postgres.org import Org
 from core_python.workforce.domain.employees import (
     Limits,
@@ -50,7 +51,11 @@ TIER_TO_PB: dict[Tier, pb.RiskTier] = {
     "R3": pb.RISK_TIER_R3,
 }
 TIER_FROM_PB: dict[int, Tier] = {v: k for k, v in TIER_TO_PB.items()}
-STATUS_TO_PB = {"active": pb.EMPLOYEE_STATUS_ACTIVE, "paused": pb.EMPLOYEE_STATUS_PAUSED}
+STATUS_TO_PB = {
+    "active": pb.EMPLOYEE_STATUS_ACTIVE,
+    "paused": pb.EMPLOYEE_STATUS_PAUSED,
+    "offboarded": pb.EMPLOYEE_STATUS_OFFBOARDED,
+}
 
 
 HIRE_STATUS_TO_PB = {
@@ -115,7 +120,7 @@ def _employee_id(value: str) -> str:
 
 
 def employee_pb(row: DictRow) -> pb.Employee:
-    return pb.Employee(
+    e = pb.Employee(
         employee_id=row["employee_id"],
         name=row["name"],
         status=STATUS_TO_PB[row["status"]],
@@ -134,7 +139,11 @@ def employee_pb(row: DictRow) -> pb.Employee:
         ),
         model=row.get("model") or "",
         time_zone=row.get("time_zone") or "UTC",
+        offboard_reason=row.get("offboard_reason") or "",
     )
+    if row.get("offboarded_at") is not None:
+        e.offboarded_at.CopyFrom(_ts(row["offboarded_at"]))
+    return e
 
 
 def salary_from(amount: str, period: str) -> Salary | None:
@@ -276,12 +285,18 @@ def spec_from(request: pb.PublishVersionRequest) -> VersionSpec:
 
 class WorkforceServicer(workforce_pb2_grpc.WorkforceServiceServicer):
     def __init__(
-        self, employees: Employees, org: Org, hiring: Hiring, models: ModelRequests
+        self,
+        employees: Employees,
+        org: Org,
+        hiring: Hiring,
+        models: ModelRequests,
+        offboarding: Offboarding,
     ) -> None:
         self.employees = employees
         self.org = org
         self.hiring = hiring
         self.models = models
+        self.offboarding = offboarding
 
     async def _guard(
         self, context: grpc.aio.ServicerContext, call: Callable[[], Awaitable[T]]
@@ -627,5 +642,38 @@ class WorkforceServicer(workforce_pb2_grpc.WorkforceServiceServicer):
                 _tenant(request.tenant), request.employee_id, tz
             )
             return pb.SetTimeZoneResponse(employee=employee_pb(row))
+
+        return await self._guard(context, call)
+
+    # ---- leaving -------------------------------------------------------------------------
+
+    async def OffboardEmployee(
+        self, request: pb.OffboardEmployeeRequest, context: grpc.aio.ServicerContext
+    ) -> pb.OffboardEmployeeResponse:
+        async def call() -> pb.OffboardEmployeeResponse:
+            _person_only(request.tenant, "offboard an employee")
+            if len(request.reason) > 2_000:
+                raise BadRequest("reason is at most 2,000 characters")
+            row, informed, moved = await self.offboarding.offboard(
+                _tenant(request.tenant),
+                request.employee_id,
+                request.reason.strip(),
+                by=_actor(request.tenant),
+            )
+            return pb.OffboardEmployeeResponse(
+                employee=employee_pb(row), informed=informed, reports_moved=moved
+            )
+
+        return await self._guard(context, call)
+
+    async def DeleteEmployee(
+        self, request: pb.DeleteEmployeeRequest, context: grpc.aio.ServicerContext
+    ) -> pb.DeleteEmployeeResponse:
+        async def call() -> pb.DeleteEmployeeResponse:
+            _person_only(request.tenant, "delete an employee")
+            await self.offboarding.delete(
+                _tenant(request.tenant), request.employee_id, by=_actor(request.tenant)
+            )
+            return pb.DeleteEmployeeResponse()
 
         return await self._guard(context, call)

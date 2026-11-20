@@ -52,6 +52,15 @@ service WorkforceService {
   // Where the employee works from: an IANA time zone. Only a person sets it.
   rpc SetTimeZone(SetTimeZoneRequest) returns (SetTimeZoneResponse);
 
+  // Leaving. Only a person offboards or deletes. Offboarding stops the employee for good, moves
+  // its reports to its manager and announces employee.offboarded naming who to inform (its
+  // reports, its peers and its leads up to the department head); repeating it changes nothing.
+  // Resume refuses an offboarded employee (FAILED_PRECONDITION).
+  rpc OffboardEmployee(OffboardEmployeeRequest) returns (OffboardEmployeeResponse);
+  // Remove an offboarded employee, its versions and model requests. FAILED_PRECONDITION unless
+  // offboarded first.
+  rpc DeleteEmployee(DeleteEmployeeRequest) returns (DeleteEmployeeResponse);
+
   // Models. An employee asks to think with another model, for itself only. The approver is fixed
   // when it asks: the head of its department, else the co-CEO, else the person. FAILED_PRECONDITION
   // when it already has a request waiting. INVALID_ARGUMENT for a model the company does not use.
@@ -66,6 +75,8 @@ enum EmployeeStatus {
   EMPLOYEE_STATUS_UNSPECIFIED = 0;
   EMPLOYEE_STATUS_ACTIVE = 1;
   EMPLOYEE_STATUS_PAUSED = 2;
+  // Left the company: never runs again; kept for its history until deleted.
+  EMPLOYEE_STATUS_OFFBOARDED = 3;
 }
 
 // Risk tier of a tool (architecture/agent-harness.md, stage 4).
@@ -111,6 +122,9 @@ message Employee {
   string model = 13;
   // IANA time zone, such as Asia/Karachi. UTC until set.
   string time_zone = 14;
+  // Set when offboarded.
+  google.protobuf.Timestamp offboarded_at = 15;
+  string offboard_reason = 16;
 }
 
 message Department {
@@ -447,3 +461,25 @@ message SetTimeZoneRequest {
 message SetTimeZoneResponse {
   Employee employee = 1;
 }
+
+message OffboardEmployeeRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string employee_id = 2;
+  // Why they leave, for the team's message. Optional.
+  string reason = 3;
+}
+
+message OffboardEmployeeResponse {
+  Employee employee = 1;
+  // Who is told: reports, peers, then leads up to the department head. Empty on a repeat.
+  repeated string informed = 2;
+  // Whose manager changed to the leaver's manager.
+  repeated string reports_moved = 3;
+}
+
+message DeleteEmployeeRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string employee_id = 2;
+}
+
+message DeleteEmployeeResponse {}

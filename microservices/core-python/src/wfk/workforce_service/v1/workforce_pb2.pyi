@@ -16,6 +16,7 @@ class EmployeeStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     EMPLOYEE_STATUS_UNSPECIFIED: _ClassVar[EmployeeStatus]
     EMPLOYEE_STATUS_ACTIVE: _ClassVar[EmployeeStatus]
     EMPLOYEE_STATUS_PAUSED: _ClassVar[EmployeeStatus]
+    EMPLOYEE_STATUS_OFFBOARDED: _ClassVar[EmployeeStatus]
 
 class RiskTier(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -41,6 +42,7 @@ class ModelRequestStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
 EMPLOYEE_STATUS_UNSPECIFIED: EmployeeStatus
 EMPLOYEE_STATUS_ACTIVE: EmployeeStatus
 EMPLOYEE_STATUS_PAUSED: EmployeeStatus
+EMPLOYEE_STATUS_OFFBOARDED: EmployeeStatus
 RISK_TIER_UNSPECIFIED: RiskTier
 RISK_TIER_R0: RiskTier
 RISK_TIER_R1: RiskTier
@@ -72,7 +74,7 @@ class Limits(_message.Message):
     def __init__(self, max_steps: _Optional[int] = ..., max_cost_usd: _Optional[str] = ...) -> None: ...
 
 class Employee(_message.Message):
-    __slots__ = ("employee_id", "name", "status", "active_version", "created_at", "title", "department_id", "manager_id", "is_co_ceo", "salary_usd", "salary_period", "weekly_salary_usd", "model", "time_zone")
+    __slots__ = ("employee_id", "name", "status", "active_version", "created_at", "title", "department_id", "manager_id", "is_co_ceo", "salary_usd", "salary_period", "weekly_salary_usd", "model", "time_zone", "offboarded_at", "offboard_reason")
     EMPLOYEE_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
@@ -87,6 +89,8 @@ class Employee(_message.Message):
     WEEKLY_SALARY_USD_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     TIME_ZONE_FIELD_NUMBER: _ClassVar[int]
+    OFFBOARDED_AT_FIELD_NUMBER: _ClassVar[int]
+    OFFBOARD_REASON_FIELD_NUMBER: _ClassVar[int]
     employee_id: str
     name: str
     status: EmployeeStatus
@@ -101,7 +105,9 @@ class Employee(_message.Message):
     weekly_salary_usd: str
     model: str
     time_zone: str
-    def __init__(self, employee_id: _Optional[str] = ..., name: _Optional[str] = ..., status: _Optional[_Union[EmployeeStatus, str]] = ..., active_version: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., title: _Optional[str] = ..., department_id: _Optional[str] = ..., manager_id: _Optional[str] = ..., is_co_ceo: _Optional[bool] = ..., salary_usd: _Optional[str] = ..., salary_period: _Optional[str] = ..., weekly_salary_usd: _Optional[str] = ..., model: _Optional[str] = ..., time_zone: _Optional[str] = ...) -> None: ...
+    offboarded_at: _timestamp_pb2.Timestamp
+    offboard_reason: str
+    def __init__(self, employee_id: _Optional[str] = ..., name: _Optional[str] = ..., status: _Optional[_Union[EmployeeStatus, str]] = ..., active_version: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., title: _Optional[str] = ..., department_id: _Optional[str] = ..., manager_id: _Optional[str] = ..., is_co_ceo: _Optional[bool] = ..., salary_usd: _Optional[str] = ..., salary_period: _Optional[str] = ..., weekly_salary_usd: _Optional[str] = ..., model: _Optional[str] = ..., time_zone: _Optional[str] = ..., offboarded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., offboard_reason: _Optional[str] = ...) -> None: ...
 
 class Department(_message.Message):
     __slots__ = ("department_id", "name", "head_employee_id", "created_at")
@@ -596,3 +602,35 @@ class SetTimeZoneResponse(_message.Message):
     EMPLOYEE_FIELD_NUMBER: _ClassVar[int]
     employee: Employee
     def __init__(self, employee: _Optional[_Union[Employee, _Mapping]] = ...) -> None: ...
+
+class OffboardEmployeeRequest(_message.Message):
+    __slots__ = ("tenant", "employee_id", "reason")
+    TENANT_FIELD_NUMBER: _ClassVar[int]
+    EMPLOYEE_ID_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    tenant: _common_pb2.TenantContext
+    employee_id: str
+    reason: str
+    def __init__(self, tenant: _Optional[_Union[_common_pb2.TenantContext, _Mapping]] = ..., employee_id: _Optional[str] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class OffboardEmployeeResponse(_message.Message):
+    __slots__ = ("employee", "informed", "reports_moved")
+    EMPLOYEE_FIELD_NUMBER: _ClassVar[int]
+    INFORMED_FIELD_NUMBER: _ClassVar[int]
+    REPORTS_MOVED_FIELD_NUMBER: _ClassVar[int]
+    employee: Employee
+    informed: _containers.RepeatedScalarFieldContainer[str]
+    reports_moved: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, employee: _Optional[_Union[Employee, _Mapping]] = ..., informed: _Optional[_Iterable[str]] = ..., reports_moved: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class DeleteEmployeeRequest(_message.Message):
+    __slots__ = ("tenant", "employee_id")
+    TENANT_FIELD_NUMBER: _ClassVar[int]
+    EMPLOYEE_ID_FIELD_NUMBER: _ClassVar[int]
+    tenant: _common_pb2.TenantContext
+    employee_id: str
+    def __init__(self, tenant: _Optional[_Union[_common_pb2.TenantContext, _Mapping]] = ..., employee_id: _Optional[str] = ...) -> None: ...
+
+class DeleteEmployeeResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...

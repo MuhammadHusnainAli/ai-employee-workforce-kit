@@ -11,6 +11,7 @@ from wfk_platform.db import Database
 from core_python.workforce.adapters.postgres.employees import Employees
 from core_python.workforce.adapters.postgres.hiring import Hiring
 from core_python.workforce.adapters.postgres.model_requests import ModelRequests
+from core_python.workforce.adapters.postgres.offboarding import Offboarding
 from core_python.workforce.adapters.postgres.org import Org
 from core_python.workforce.api.workforce import WorkforceServicer
 from core_python.workforce.settings import Settings
@@ -44,5 +45,6 @@ def add_services(server: grpc.aio.Server, settings: Settings, db: Database) -> N
         Org(db, source),
         Hiring(db, source),
         ModelRequests(db, source, settings.models()),
+        Offboarding(db, source),
     )
     workforce_pb2_grpc.add_WorkforceServiceServicer_to_server(servicer, server)

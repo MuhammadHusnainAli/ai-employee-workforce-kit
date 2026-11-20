@@ -131,6 +131,16 @@ class WorkforceServiceStub:
                 request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneRequest.SerializeToString,
                 response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneResponse.FromString,
                 _registered_method=True)
+        self.OffboardEmployee = channel.unary_unary(
+                '/wfk.workforce_service.v1.WorkforceService/OffboardEmployee',
+                request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.OffboardEmployeeRequest.SerializeToString,
+                response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.OffboardEmployeeResponse.FromString,
+                _registered_method=True)
+        self.DeleteEmployee = channel.unary_unary(
+                '/wfk.workforce_service.v1.WorkforceService/DeleteEmployee',
+                request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DeleteEmployeeRequest.SerializeToString,
+                response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DeleteEmployeeResponse.FromString,
+                _registered_method=True)
         self.RequestModelChange = channel.unary_unary(
                 '/wfk.workforce_service.v1.WorkforceService/RequestModelChange',
                 request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.RequestModelChangeRequest.SerializeToString,
@@ -288,6 +298,24 @@ class WorkforceServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def OffboardEmployee(self, request, context):
+        """Leaving. Only a person offboards or deletes. Offboarding stops the employee for good, moves
+        its reports to its manager and announces employee.offboarded naming who to inform (its
+        reports, its peers and its leads up to the department head); repeating it changes nothing.
+        Resume refuses an offboarded employee (FAILED_PRECONDITION).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DeleteEmployee(self, request, context):
+        """Remove an offboarded employee, its versions and model requests. FAILED_PRECONDITION unless
+        offboarded first.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def RequestModelChange(self, request, context):
         """Models. An employee asks to think with another model, for itself only. The approver is fixed
         when it asks: the head of its department, else the co-CEO, else the person. FAILED_PRECONDITION
@@ -408,6 +436,16 @@ def add_WorkforceServiceServicer_to_server(servicer, server):
                     servicer.SetTimeZone,
                     request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneRequest.FromString,
                     response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneResponse.SerializeToString,
+            ),
+            'OffboardEmployee': grpc.unary_unary_rpc_method_handler(
+                    servicer.OffboardEmployee,
+                    request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.OffboardEmployeeRequest.FromString,
+                    response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.OffboardEmployeeResponse.SerializeToString,
+            ),
+            'DeleteEmployee': grpc.unary_unary_rpc_method_handler(
+                    servicer.DeleteEmployee,
+                    request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DeleteEmployeeRequest.FromString,
+                    response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DeleteEmployeeResponse.SerializeToString,
             ),
             'RequestModelChange': grpc.unary_unary_rpc_method_handler(
                     servicer.RequestModelChange,
@@ -940,6 +978,60 @@ class WorkforceService:
             '/wfk.workforce_service.v1.WorkforceService/SetTimeZone',
             wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneRequest.SerializeToString,
             wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetTimeZoneResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def OffboardEmployee(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.workforce_service.v1.WorkforceService/OffboardEmployee',
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.OffboardEmployeeRequest.SerializeToString,
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.OffboardEmployeeResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DeleteEmployee(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.workforce_service.v1.WorkforceService/DeleteEmployee',
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DeleteEmployeeRequest.SerializeToString,
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DeleteEmployeeResponse.FromString,
             options,
             channel_credentials,
             insecure,
