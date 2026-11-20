@@ -95,12 +95,22 @@ const money = (v: string | null | undefined, digits = 0) =>
               maximumFractionDigits: digits,
           })}`;
 
+const day = (iso: string) =>
+    new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
 const week = (r: Review) =>
-    r.week_start && r.week_end
-        ? `${new Date(r.week_start).toLocaleDateString(undefined, { month: "short", day: "numeric" })} to ${new Date(
-              r.week_end,
-          ).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-        : "This week";
+    r.week_start && r.week_end ? `${day(r.week_start)} to ${day(r.week_end)}` : "This week";
+
+/** The week, plus the time it was asked for when two reviews cover the same days. */
+const pill = (r: Review, all: Review[]) => {
+    const twin = all.some((o) => o.id !== r.id && week(o) === week(r));
+    if (!twin || !r.created_at) return week(r);
+    const at = new Date(r.created_at).toLocaleTimeString(undefined, {
+        hour: "numeric",
+        minute: "2-digit",
+    });
+    return `${week(r)}, asked ${at}`;
+};
 
 function VerdictChip({ v, label }: { v: Verdict | null; label?: string }) {
     if (!v) return null;
@@ -485,13 +495,14 @@ export function ReviewsView({ initial }: { initial: Review[] | null }) {
                             key={r.id}
                             type="button"
                             className="week-pill"
+                            suppressHydrationWarning // dates read in the viewer's time zone
                             aria-pressed={r.id === selected}
                             onClick={() => {
                                 setDetail(null);
                                 setSelected(r.id);
                             }}
                         >
-                            {week(r)}
+                            {pill(r, reviews)}
                             {r.status !== "done" && <span className="meta"> ({r.status})</span>}
                         </button>
                     ))}
@@ -517,7 +528,7 @@ export function ReviewsView({ initial }: { initial: Review[] | null }) {
                                     <span className="meta"> {undecided} to decide</span>
                                 )}
                             </h2>
-                            <div className="tabs" role="group" aria-label="Show">
+                            <div className="filter-tabs" role="group" aria-label="Show">
                                 {(
                                     [
                                         ["all", "Everyone"],
@@ -528,7 +539,7 @@ export function ReviewsView({ initial }: { initial: Review[] | null }) {
                                     <button
                                         key={k}
                                         type="button"
-                                        className="tab"
+                                        className="filter-tab"
                                         aria-pressed={filter === k}
                                         onClick={() => setFilter(k)}
                                     >
@@ -540,7 +551,7 @@ export function ReviewsView({ initial }: { initial: Review[] | null }) {
                         {shown.length === 0 ? (
                             <div className="rows empty">Nobody here.</div>
                         ) : (
-                            <ul className="reports">
+                            <ul className="review-list">
                                 {shown.map((r) => (
                                     <ReportCard
                                         key={r.employee_id}

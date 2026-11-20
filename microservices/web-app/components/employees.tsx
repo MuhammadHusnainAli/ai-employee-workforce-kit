@@ -497,8 +497,12 @@ function EmployeeDetail({
                             <>
                                 {weekly(place)}{" "}
                                 <span className="meta">
-                                    (${Number(place.salary_usd).toLocaleString()} a{" "}
-                                    {place.salary_period})
+                                    (
+                                    {Number(place.salary_usd).toLocaleString(undefined, {
+                                        style: "currency",
+                                        currency: "USD",
+                                    })}{" "}
+                                    {place.salary_period === "hour" ? "an hour" : "a year"})
                                 </span>
                             </>
                         ) : (

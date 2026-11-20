@@ -14,6 +14,10 @@ Defines AI employees: role, instructions, model policy, tool grants, knowledge b
 - employee_versions (immutable blueprints)
 - departments, titles, reporting lines and the one co-CEO (who reports to the person)
 - hire_requests (an employee asks; only a person approves)
+- salaries: an amount per hour or per year, shown as a weekly figure (40 hours, or a year over 52 weeks). The
+  salary is the bar an employee's week has to clear, not a budget: it never stops anyone working
+- model_requests: an employee asks to think with another model; the approver is fixed when it asks (the head of
+  its department, else the co-CEO, else the person)
 - schedules (→ Temporal Schedules)
 
 ## API
@@ -23,12 +27,18 @@ Defines AI employees: role, instructions, model policy, tool grants, knowledge b
 - org chart: `CreateDepartment` · `ListDepartments` · `PlaceEmployee` · `GetOrgChart` · `CanDelegate`
 - hiring (a person only, actor kind HUMAN): `HireEmployee` · `DecideHireRequest`; anyone: `RequestHire` ·
   `ListHireRequests`. A hire is one transaction: employee, version 1 with the default org tools, place.
+- pay (a person only): `SetSalary`; a hire may carry a salary. `Employee` carries the salary, its weekly figure
+  and the active version's model, so the org chart shows who thinks with what and what they cost
+- models: `RequestModelChange` (an employee, for itself only; one open request each; models from
+  `WFK_ALLOWED_MODELS`) · `ListModelRequests` · `DecideModelRequest` (the approver or any person; anyone else
+  `PERMISSION_DENIED`). Approval copies the active version with the new model and publishes it in the same
+  transaction; running tasks keep the version they started with.
 
 ## Events
 | Direction | Subjects |
 |---|---|
 | In | `brain.version_promoted` |
-| Out | `employee.created` · `employee.version_published` · `employee.paused` · `employee.department_created` · `employee.placed` · `employee.hire_requested` · `employee.hire_decided` |
+| Out | `employee.created` · `employee.version_published` · `employee.paused` · `employee.department_created` · `employee.placed` · `employee.hire_requested` · `employee.hire_decided` · `employee.salary_set` · `employee.model_requested` · `employee.model_decided` |
 
 ## Depends on
 - Evaluation Service (gate before publishing)

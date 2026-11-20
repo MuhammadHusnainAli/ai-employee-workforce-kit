@@ -33,6 +33,7 @@ e2e:
     bash deployments/e2e/feedback-to-rule.sh
     bash deployments/e2e/channels-and-web.sh
     bash deployments/e2e/organization.sh
+    bash deployments/e2e/pay-and-reviews.sh
 
 # Stop the local stack and the microservices (keeps data)
 down:

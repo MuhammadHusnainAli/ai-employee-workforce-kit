@@ -570,6 +570,28 @@ Branch: `build/pay-and-reviews`.
 | P.6 | Web app: salaries, model requests, weekly reports page | `Add salaries, model requests and weekly reports pages` |
 | P.7 | Compose, end to end check, docs | `Run pay and weekly reports end to end` |
 
+### Phase P outcome
+
+| | |
+|---|---|
+| Pay | `workforce`: a salary per employee (per hour or per year, weekly figure: 40 hours, or a year over 52 weeks), set only by the person (`SetSalary`, or on a hire); the org chart carries each person's salary and active model |
+| Model requests | `RequestModelChange` (an employee, for itself, one open at a time, allowed models only); the approver is fixed at request time: department head, else co-CEO, else the person. The approver or any person decides; approval publishes a new version with the new model in the same transaction; running tasks keep theirs |
+| Usage | `agent_runtime`: `GetEmployeeUsage` sums one employee's live runs in a window (runs, tokens, model cost, time on runs); evaluation and shadow runs never count |
+| Org tools | `list_team` shows title, lead, department, model and weekly salary, and finds colleagues by name, title or department; `request_model_change` gives the approver a stand-alone task to decide, with the reason fenced as data; `decide_model_request`. Org tools follow the org, so existing employees get them without a new version |
+| Weekly reviews | `collaboration`: the `WeeklyReview` workflow on queue `collab`. Facts from the task and run modules; each employee's case with every claim tied to one of its tasks (others struck and counted; unreadable answers flagged); its lead's recommendation reading the case as a claim; the standing's money figures computed, the co-CEO's note on top. No model call for idle people. Every answer stored once, so retries never ask again. Only the person decides; let go pauses (reversible) |
+| Web app | Salary and model on org cards, in the hire form and on the employee pane (editable salary, model requests the person can approve or refuse); a Weekly reports page (ask, live progress, where we stand, each report with facts, case and recommendation, keep / watch / let go); 7 REST routes in the OpenAPI document |
+| Verified | core-python 514 passed (6 skipped by design); web app 34 tests, typecheck, build; `just e2e` passes all five flows including `deployments/e2e/pay-and-reviews.sh` |
+
+Notes for later:
+
+- With `local-mock` the cases, recommendations and co-CEO note come back as plain text and are flagged as
+  unreadable; the parsing, struck citations and fallbacks are covered by core-python's tests. A real model
+  (`WFK_WORKER_MODEL=claude-haiku`) is needed to read real cases.
+- Reviews run when the person asks. A weekly Temporal Schedule can start them later. An independent assessor
+  scoring each task (approach C in the design) fits through the evaluation module.
+- A department head approves a model upgrade on its own authority, as asked. A spend cap that sends costly
+  upgrades to the person instead is a small rule to add in `model_requests.approver_for` if wanted.
+
 ## Phase 8: Learning and evaluation (Brain steps 5 and 6)
 
 Consolidation workflow, credit assignment from `recall_log`, Evaluation Service on the harness `Evaluator`, skills

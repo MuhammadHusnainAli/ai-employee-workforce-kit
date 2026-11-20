@@ -1546,7 +1546,7 @@ button.small {
 }
 
 .week-pill,
-.tab {
+.filter-tab {
     background: var(--paper);
     color: var(--ink-soft);
     border: 1px solid var(--line);
@@ -1557,13 +1557,13 @@ button.small {
 }
 
 .week-pill:hover,
-.tab:hover {
+.filter-tab:hover {
     background: var(--teal-wash);
     color: var(--teal);
 }
 
 .week-pill[aria-pressed="true"],
-.tab[aria-pressed="true"] {
+.filter-tab[aria-pressed="true"] {
     background: var(--forest);
     border-color: var(--forest);
     color: #fff;
@@ -1679,12 +1679,12 @@ button.small {
     margin-bottom: 0.75rem;
 }
 
-.tabs {
+.filter-tabs {
     display: flex;
     gap: 0.3rem;
 }
 
-.reports {
+.review-list {
     list-style: none;
     margin: 0;
     padding: 0;
