@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import uuid
+from datetime import UTC
 from typing import Any, NoReturn
 
 import grpc
@@ -147,4 +148,42 @@ class RunServicer(runs_pb2_grpc.RunServiceServicer):
         token = encode_token(rows[-1]["seq"]) if more and rows else ""
         return runs_pb2.ListStepsResponse(
             steps=steps, page=common_pb2.PageResponse(next_page_token=token)
+        )
+
+    async def GetEmployeeUsage(
+        self, request: runs_pb2.GetEmployeeUsageRequest, context: grpc.aio.ServicerContext
+    ) -> runs_pb2.GetEmployeeUsageResponse:
+        tenant = await _tenant(request.tenant, context)
+        if not request.employee_id:
+            await _abort(context, grpc.StatusCode.INVALID_ARGUMENT, "employee_id is required")
+        if not request.HasField("since") or not request.HasField("until"):
+            await _abort(context, grpc.StatusCode.INVALID_ARGUMENT, "since and until are required")
+        since = request.since.ToDatetime(tzinfo=UTC)
+        until = request.until.ToDatetime(tzinfo=UTC)
+        if until <= since:
+            await _abort(context, grpc.StatusCode.INVALID_ARGUMENT, "until must be after since")
+        async with self.db.tenant_tx(tenant) as conn:
+            cur = await conn.execute(
+                "SELECT count(*) AS runs,"
+                " count(*) FILTER (WHERE status = 'completed') AS completed,"
+                " count(*) FILTER (WHERE status = 'failed') AS failed,"
+                " coalesce(sum(input_tokens), 0)::bigint AS input_tokens,"
+                " coalesce(sum(output_tokens), 0)::bigint AS output_tokens,"
+                " coalesce(sum(cost_usd), 0) AS cost_usd,"
+                " coalesce(sum(extract(epoch FROM updated_at - created_at))"
+                "   FILTER (WHERE status IN ('completed', 'failed')), 0)::bigint AS run_seconds"
+                " FROM runs WHERE employee_id = %s AND mode = 'live'"
+                " AND created_at >= %s AND created_at < %s",
+                (request.employee_id, since, until),
+            )
+            row = await cur.fetchone()
+        assert row is not None
+        return runs_pb2.GetEmployeeUsageResponse(
+            runs=row["runs"],
+            completed=row["completed"],
+            failed=row["failed"],
+            input_tokens=row["input_tokens"],
+            output_tokens=row["output_tokens"],
+            cost_usd=str(row["cost_usd"]),
+            run_seconds=row["run_seconds"],
         )

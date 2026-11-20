@@ -46,6 +46,11 @@ class RunServiceStub:
                 request_serializer=wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.ListStepsRequest.SerializeToString,
                 response_deserializer=wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.ListStepsResponse.FromString,
                 _registered_method=True)
+        self.GetEmployeeUsage = channel.unary_unary(
+                '/wfk.agent_runtime.v1.RunService/GetEmployeeUsage',
+                request_serializer=wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.GetEmployeeUsageRequest.SerializeToString,
+                response_deserializer=wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.GetEmployeeUsageResponse.FromString,
+                _registered_method=True)
 
 
 class RunServiceServicer:
@@ -67,6 +72,14 @@ class RunServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def GetEmployeeUsage(self, request, context):
+        """What one employee's live runs used in a window: runs, tokens, model cost and time on runs.
+        Evaluation and shadow runs are practice and never count.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_RunServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -79,6 +92,11 @@ def add_RunServiceServicer_to_server(servicer, server):
                     servicer.ListSteps,
                     request_deserializer=wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.ListStepsRequest.FromString,
                     response_serializer=wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.ListStepsResponse.SerializeToString,
+            ),
+            'GetEmployeeUsage': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetEmployeeUsage,
+                    request_deserializer=wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.GetEmployeeUsageRequest.FromString,
+                    response_serializer=wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.GetEmployeeUsageResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -137,6 +155,33 @@ class RunService:
             '/wfk.agent_runtime.v1.RunService/ListSteps',
             wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.ListStepsRequest.SerializeToString,
             wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.ListStepsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetEmployeeUsage(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.agent_runtime.v1.RunService/GetEmployeeUsage',
+            wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.GetEmployeeUsageRequest.SerializeToString,
+            wfk_dot_agent__runtime_dot_v1_dot_runs__pb2.GetEmployeeUsageResponse.FromString,
             options,
             channel_credentials,
             insecure,
