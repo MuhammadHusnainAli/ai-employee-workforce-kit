@@ -12,6 +12,8 @@ def test_everyone_can_talk_and_hand_work_down() -> None:
         "ask_colleague": "R1",
         "delegate_task": "R1",
         "wait_for_reports": "R0",
+        "request_model_change": "R1",
+        "decide_model_request": "R1",
     }
     assert set(names) == set(EVERYONE)
 

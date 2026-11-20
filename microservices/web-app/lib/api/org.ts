@@ -34,6 +34,41 @@ export function person(e: Msg) {
         is_co_ceo: Boolean(e.isCoCeo),
         status: lower(e.status, "EMPLOYEE_STATUS_"),
         active_version: e.activeVersion ?? 0,
+        model: (e.model as string) || null,
+        salary_usd: (e.salaryUsd as string) || null,
+        salary_period: (e.salaryPeriod as string) || null,
+        weekly_salary_usd: (e.weeklySalaryUsd as string) || null,
+    };
+}
+
+const MONEY = /^\d{1,8}(\.\d{1,2})?$/;
+
+/** A salary from the body: {salary_usd, salary_period} ("hour" or "year"); empty means none. */
+function salary(body: Msg): { salaryUsd: string; salaryPeriod: string } {
+    const amount = String(body.salary_usd ?? "").trim();
+    const period = String(body.salary_period ?? "").trim();
+    if (!amount) return { salaryUsd: "", salaryPeriod: "" };
+    if (!MONEY.test(amount) || Number(amount) <= 0) {
+        throw bad("salary_usd must be a dollar amount above 0, like 12.50 or 52000");
+    }
+    if (period !== "hour" && period !== "year") throw bad('salary_period must be "hour" or "year"');
+    return { salaryUsd: amount, salaryPeriod: period };
+}
+
+export function modelRequest(r: Msg) {
+    return {
+        id: r.requestId as string,
+        employee_id: r.employeeId as string,
+        from_model: r.fromModel as string,
+        to_model: r.toModel as string,
+        reason: (r.reason as string) ?? "",
+        approver_id: (r.approverId as string) || null,
+        status: lower(r.status, "MODEL_REQUEST_STATUS_"),
+        decided_by: (r.decidedBy as string) || null,
+        decision_note: (r.decisionNote as string) ?? "",
+        new_version: (r.newVersion as number) || null,
+        created_at: iso(r.createdAt),
+        decided_at: iso(r.decidedAt),
     };
 }
 
@@ -110,6 +145,7 @@ export async function hire(b: Backends, c: Caller, key: { value: string }, body:
         instructions: str(body.instructions, "instructions", { max: 50_000 }),
         model: str(body.model, "model", { required: true, max: 200 }),
         maxCostUsd: maxCost,
+        ...salary(body),
     };
     const r = await b.workforce.call<Msg>("HireEmployee", {
         tenant: tenant(c),
@@ -165,4 +201,50 @@ export async function giveGoal(b: Backends, c: Caller, key: { value: string }, b
         priority: 5,
     });
     return { task: task(r.task as Msg) };
+}
+
+/** Set or clear a salary (only a person can). */
+export async function setSalary(b: Backends, c: Caller, employee: string, body: Msg) {
+    const s = salary(body);
+    const r = await b.workforce.call<Msg>("SetSalary", {
+        tenant: tenant(c),
+        employeeId: id(employee, "employee"),
+        salaryUsd: s.salaryUsd,
+        period: s.salaryPeriod,
+    });
+    return person(r.employee as Msg);
+}
+
+const MODEL_STATUS: Record<string, string> = {
+    pending: "MODEL_REQUEST_STATUS_PENDING",
+    approved: "MODEL_REQUEST_STATUS_APPROVED",
+    rejected: "MODEL_REQUEST_STATUS_REJECTED",
+};
+
+/** Model requests, newest first: ?status=pending&employee=ivy. */
+export async function listModelRequests(b: Backends, c: Caller, q: URLSearchParams) {
+    const status = q.get("status") ?? "";
+    if (status && !MODEL_STATUS[status]) throw bad("status must be pending, approved or rejected");
+    const r = await b.workforce.call<Msg>("ListModelRequests", {
+        tenant: tenant(c),
+        status: status ? MODEL_STATUS[status] : "MODEL_REQUEST_STATUS_UNSPECIFIED",
+        employeeId: id(q.get("employee") ?? "", "employee", false),
+    });
+    return { requests: ((r.requests as Msg[]) ?? []).map(modelRequest) };
+}
+
+/** The person decides a model request (they can overrule the department head). */
+export async function decideModelRequest(b: Backends, c: Caller, requestId: string, body: Msg) {
+    if (typeof body.approved !== "boolean") throw bad("approved must be true or false");
+    const r = await b.workforce.call<Msg>("DecideModelRequest", {
+        tenant: tenant(c),
+        requestId: str(requestId, "id", { required: true, max: 100 }),
+        approved: body.approved,
+        note: str(body.note, "note", { max: 2000 }),
+    });
+    const v = r.version as Msg | null | undefined;
+    return {
+        request: modelRequest(r.request as Msg),
+        version: v ? { version: v.version as number, model: v.model as string } : null,
+    };
 }

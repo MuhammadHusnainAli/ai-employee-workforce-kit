@@ -79,4 +79,5 @@ def collaboration(s: Settings) -> CollabSettings:
         port=s.port,
         workforce_address=s.self_address,
         task_address=s.task_address,
+        runs_address=s.self_address,
     )

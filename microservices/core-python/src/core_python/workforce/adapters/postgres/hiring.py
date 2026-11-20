@@ -22,6 +22,8 @@ from core_python.workforce.adapters.postgres.employees import (
     NotFound,
     Precondition,
     insert_version,
+    set_salary,
+    with_model,
 )
 from core_python.workforce.adapters.postgres.org import place
 from core_python.workforce.domain.hiring import Hire
@@ -46,7 +48,7 @@ class Hiring:
         if seen is not None:
             if seen["employee_id"] != hire.employee_id:
                 raise Conflict("idempotency key already used for another employee")
-            return await Employees._employee(conn, hire.employee_id), seen
+            return await with_model(conn, await Employees._employee(conn, hire.employee_id)), seen
         cur = await conn.execute(
             "INSERT INTO employees (tenant_id, employee_id, name, created_by)"
             " VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING RETURNING *",
@@ -78,7 +80,11 @@ class Hiring:
             is_co_ceo=hire.is_co_ceo,
             department_head=hire.department_head,
         )
-        return employee, version
+        if hire.salary is not None:
+            employee = await set_salary(
+                conn, self.source, tenant, hire.employee_id, hire.salary, by=by
+            )
+        return {**employee, "model": version["model"]}, version  # type: ignore[return-value]
 
     async def hire(self, tenant: str, key: str, hire: Hire, *, by: str) -> tuple[DictRow, DictRow]:
         try:

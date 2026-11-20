@@ -90,6 +90,26 @@ class CollaborationServiceStub:
                 request_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.EndStandupDiscussionRequest.SerializeToString,
                 response_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.EndStandupDiscussionResponse.FromString,
                 _registered_method=True)
+        self.StartWeeklyReview = channel.unary_unary(
+                '/wfk.collaboration_service.v1.CollaborationService/StartWeeklyReview',
+                request_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.StartWeeklyReviewRequest.SerializeToString,
+                response_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.StartWeeklyReviewResponse.FromString,
+                _registered_method=True)
+        self.GetWeeklyReview = channel.unary_unary(
+                '/wfk.collaboration_service.v1.CollaborationService/GetWeeklyReview',
+                request_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.GetWeeklyReviewRequest.SerializeToString,
+                response_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.GetWeeklyReviewResponse.FromString,
+                _registered_method=True)
+        self.ListWeeklyReviews = channel.unary_unary(
+                '/wfk.collaboration_service.v1.CollaborationService/ListWeeklyReviews',
+                request_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.ListWeeklyReviewsRequest.SerializeToString,
+                response_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.ListWeeklyReviewsResponse.FromString,
+                _registered_method=True)
+        self.DecideReport = channel.unary_unary(
+                '/wfk.collaboration_service.v1.CollaborationService/DecideReport',
+                request_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.DecideReportRequest.SerializeToString,
+                response_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.DecideReportResponse.FromString,
+                _registered_method=True)
 
 
 class CollaborationServiceServicer:
@@ -173,6 +193,36 @@ class CollaborationServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def StartWeeklyReview(self, request, context):
+        """Weekly reviews. Only the person (actor kind HUMAN) starts one or decides; anyone else gets
+        PERMISSION_DENIED. Every active employee reports on its week from the facts the platform
+        recorded, its lead recommends, the co-CEO sums up, and the person decides per employee.
+        FAILED_PRECONDITION while another review is running.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetWeeklyReview(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListWeeklyReviews(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DecideReport(self, request, context):
+        """keep, watch or let_go. let_go pauses the employee (reversible: resume it). Deciding again
+        replaces the verdict. FAILED_PRECONDITION until the review is done.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_CollaborationServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -225,6 +275,26 @@ def add_CollaborationServiceServicer_to_server(servicer, server):
                     servicer.EndStandupDiscussion,
                     request_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.EndStandupDiscussionRequest.FromString,
                     response_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.EndStandupDiscussionResponse.SerializeToString,
+            ),
+            'StartWeeklyReview': grpc.unary_unary_rpc_method_handler(
+                    servicer.StartWeeklyReview,
+                    request_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.StartWeeklyReviewRequest.FromString,
+                    response_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.StartWeeklyReviewResponse.SerializeToString,
+            ),
+            'GetWeeklyReview': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetWeeklyReview,
+                    request_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.GetWeeklyReviewRequest.FromString,
+                    response_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.GetWeeklyReviewResponse.SerializeToString,
+            ),
+            'ListWeeklyReviews': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListWeeklyReviews,
+                    request_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.ListWeeklyReviewsRequest.FromString,
+                    response_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.ListWeeklyReviewsResponse.SerializeToString,
+            ),
+            'DecideReport': grpc.unary_unary_rpc_method_handler(
+                    servicer.DecideReport,
+                    request_deserializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.DecideReportRequest.FromString,
+                    response_serializer=wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.DecideReportResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -503,6 +573,114 @@ class CollaborationService:
             '/wfk.collaboration_service.v1.CollaborationService/EndStandupDiscussion',
             wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.EndStandupDiscussionRequest.SerializeToString,
             wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.EndStandupDiscussionResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def StartWeeklyReview(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.collaboration_service.v1.CollaborationService/StartWeeklyReview',
+            wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.StartWeeklyReviewRequest.SerializeToString,
+            wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.StartWeeklyReviewResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetWeeklyReview(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.collaboration_service.v1.CollaborationService/GetWeeklyReview',
+            wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.GetWeeklyReviewRequest.SerializeToString,
+            wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.GetWeeklyReviewResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListWeeklyReviews(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.collaboration_service.v1.CollaborationService/ListWeeklyReviews',
+            wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.ListWeeklyReviewsRequest.SerializeToString,
+            wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.ListWeeklyReviewsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DecideReport(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.collaboration_service.v1.CollaborationService/DecideReport',
+            wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.DecideReportRequest.SerializeToString,
+            wfk_dot_collaboration__service_dot_v1_dot_collaboration__pb2.DecideReportResponse.FromString,
             options,
             channel_credentials,
             insecure,

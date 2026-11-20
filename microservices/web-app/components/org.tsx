@@ -16,7 +16,15 @@ export interface Person {
     manager_id: string | null;
     is_co_ceo: boolean;
     status: string;
+    model: string | null;
+    salary_usd: string | null;
+    salary_period: "hour" | "year" | null;
+    weekly_salary_usd: string | null;
 }
+
+/** "$500/wk", or null when no salary is set. */
+export const weekly = (p: { weekly_salary_usd: string | null }) =>
+    p.weekly_salary_usd ? `$${Number(p.weekly_salary_usd).toLocaleString()}/wk` : null;
 
 export interface Department {
     id: string;
@@ -134,6 +142,8 @@ function HireForm({ org, onDone }: { org: Org; onDone: () => void }) {
         instructions: "",
         model: "local-mock",
         max_cost_usd: "0.50",
+        salary_usd: "",
+        salary_period: "year",
     });
     const [idTouched, setIdTouched] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -291,6 +301,27 @@ function HireForm({ org, onDone }: { org: Org; onDone: () => void }) {
                     />
                 </label>
             </div>
+            <div className="two">
+                <label>
+                    <span>Salary ($): the bar their week has to clear</span>
+                    <input
+                        value={f.salary_usd}
+                        onChange={(e) => set("salary_usd", e.target.value)}
+                        inputMode="decimal"
+                        placeholder="52000"
+                    />
+                </label>
+                <label>
+                    <span>Per</span>
+                    <select
+                        value={f.salary_period}
+                        onChange={(e) => set("salary_period", e.target.value)}
+                    >
+                        <option value="year">Year</option>
+                        <option value="hour">Hour (40 hours a week)</option>
+                    </select>
+                </label>
+            </div>
             <p className="meta">
                 Everyone can message colleagues, call them with a question and hand work to the
                 people below them. The co-CEO can also ask you for hires and run standups.
@@ -439,6 +470,10 @@ function Node({
                         )}
                     </span>
                 </Link>
+                <span className="org-card-tags">
+                    {p.model && <span className="tag">{p.model}</span>}
+                    {weekly(p) && <span className="tag tag-pay">{weekly(p)}</span>}
+                </span>
                 {p.status === "paused" && <span className="chip chip-held">Paused</span>}
                 {below.length > 0 && (
                     <button

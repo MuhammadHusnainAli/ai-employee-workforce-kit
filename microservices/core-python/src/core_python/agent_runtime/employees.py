@@ -73,6 +73,21 @@ _TIERS: dict[int, Tier] = {
 }
 
 
+#: The org tools everyone in the company has (workforce's hiring.EVERYONE). They follow the
+#: org, not the version: a version that grants list_team was hired into the org, so it also
+#: gets any org tool added since, without publishing a new version.
+ORG_BASELINE: dict[str, Tier] = {
+    "list_team": "R0",
+    "read_messages": "R0",
+    "send_message": "R1",
+    "ask_colleague": "R1",
+    "delegate_task": "R1",
+    "wait_for_reports": "R0",
+    "request_model_change": "R1",
+    "decide_model_request": "R1",
+}
+
+
 def spec_from_version(
     v: workforce_pb2.EmployeeVersion, name: str, catalog: dict[str, Callable[[], Tool]]
 ) -> EmployeeSpec:
@@ -87,6 +102,12 @@ def spec_from_version(
             continue
         tools.append(make())
         tiers[g.tool] = _TIERS.get(g.tier, "R1")
+    if "list_team" in tiers:
+        for name, tier in ORG_BASELINE.items():
+            make = catalog.get(name)
+            if name not in tiers and make is not None:
+                tools.append(make())
+                tiers[name] = tier
     limits = Limits()
     if v.limits.max_steps > 0:
         limits.max_steps = v.limits.max_steps

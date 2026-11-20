@@ -11,6 +11,7 @@ from wfk_platform.db import Database
 from core_python.collaboration.adapters.answerer import Answerer, gateway_provider
 from core_python.collaboration.adapters.colleagues import Colleagues, WorkforceColleagues
 from core_python.collaboration.adapters.postgres.conversations import Conversations
+from core_python.collaboration.adapters.postgres.reviews import Reviews
 from core_python.collaboration.adapters.postgres.standups import Standups
 from core_python.collaboration.api.collaboration import CollaborationServicer
 from core_python.collaboration.settings import Settings
@@ -57,5 +58,6 @@ def add_services(
     colleagues = colleagues or WorkforceColleagues(settings.workforce_address)
     conversations = Conversations(db, source(settings))
     standups = Standups(db, source(settings), conversations)
-    servicer = CollaborationServicer(conversations, answerer, colleagues, standups)
+    reviews = Reviews(db, source(settings))
+    servicer = CollaborationServicer(conversations, answerer, colleagues, standups, reviews)
     collaboration_pb2_grpc.add_CollaborationServiceServicer_to_server(servicer, server)

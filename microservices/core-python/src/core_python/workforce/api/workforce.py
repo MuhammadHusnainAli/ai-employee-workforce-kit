@@ -23,6 +23,7 @@ from core_python.workforce.adapters.postgres.employees import (
     Precondition,
 )
 from core_python.workforce.adapters.postgres.hiring import Hiring
+from core_python.workforce.adapters.postgres.model_requests import ModelRequests, NotAllowed
 from core_python.workforce.adapters.postgres.org import Org
 from core_python.workforce.domain.employees import (
     Limits,
@@ -32,11 +33,13 @@ from core_python.workforce.domain.employees import (
     valid_employee_id,
 )
 from core_python.workforce.domain.hiring import Hire
+from core_python.workforce.domain.model_requests import InvalidModelRequest
 from core_python.workforce.domain.org import (
     InvalidPlacement,
     delegation_refusal,
     valid_department_id,
 )
+from core_python.workforce.domain.pay import Salary, weekly_usd
 
 T = TypeVar("T")
 TIER_TO_PB: dict[Tier, pb.RiskTier] = {
@@ -55,6 +58,12 @@ HIRE_STATUS_TO_PB = {
     "rejected": pb.HIRE_REQUEST_STATUS_REJECTED,
 }
 HIRE_STATUS_FROM_PB = {v: k for k, v in HIRE_STATUS_TO_PB.items()}
+MODEL_STATUS_TO_PB = {
+    "pending": pb.MODEL_REQUEST_STATUS_PENDING,
+    "approved": pb.MODEL_REQUEST_STATUS_APPROVED,
+    "rejected": pb.MODEL_REQUEST_STATUS_REJECTED,
+}
+MODEL_STATUS_FROM_PB = {v: k for k, v in MODEL_STATUS_TO_PB.items()}
 ACTOR_KINDS = {
     common_pb2.ACTOR_KIND_HUMAN: "person",
     common_pb2.ACTOR_KIND_EMPLOYEE: "employee",
@@ -70,10 +79,10 @@ class Forbidden(Exception):
     pass
 
 
-def _person_only(t: common_pb2.TenantContext) -> None:
-    """A hire costs money: only a person hires or decides."""
+def _person_only(t: common_pb2.TenantContext, what: str = "hire or decide a hire request") -> None:
+    """A hire or a salary costs money: only a person decides it."""
     if t.actor.kind != common_pb2.ACTOR_KIND_HUMAN:
-        raise Forbidden("only a person can hire or decide a hire request")
+        raise Forbidden(f"only a person can {what}")
 
 
 async def _abort(context: grpc.aio.ServicerContext, code: grpc.StatusCode, msg: str) -> NoReturn:
@@ -115,7 +124,26 @@ def employee_pb(row: DictRow) -> pb.Employee:
         department_id=row.get("department_id") or "",
         manager_id=row.get("manager_id") or "",
         is_co_ceo=bool(row.get("is_co_ceo")),
+        salary_usd=str(row["salary_usd"]) if row.get("salary_usd") is not None else "",
+        salary_period=row.get("salary_period") or "",
+        weekly_salary_usd=(
+            str(weekly_usd(row["salary_usd"], row["salary_period"]))
+            if row.get("salary_usd") is not None
+            else ""
+        ),
+        model=row.get("model") or "",
     )
+
+
+def salary_from(amount: str, period: str) -> Salary | None:
+    """A salary from its wire form; an empty amount means none."""
+    if not amount.strip():
+        if period:
+            raise BadRequest("a salary period needs a salary_usd")
+        return None
+    if period not in ("hour", "year"):
+        raise BadRequest('salary period must be "hour" or "year"')
+    return Salary(amount_usd=Decimal(amount.strip()), period=period)
 
 
 def department_pb(row: DictRow) -> pb.Department:
@@ -160,6 +188,7 @@ def hire_from(h: pb.Hire) -> Hire:
     }
     if h.max_cost_usd:
         fields["max_cost_usd"] = Decimal(h.max_cost_usd)
+    fields["salary"] = salary_from(h.salary_usd, h.salary_period)
     return Hire(**fields)
 
 
@@ -176,6 +205,8 @@ def hire_pb(h: dict[str, Any]) -> pb.Hire:
         instructions=h.get("instructions") or "",
         model=h["model"],
         max_cost_usd=str(h.get("max_cost_usd") or ""),
+        salary_usd=str((h.get("salary") or {}).get("amount_usd") or ""),
+        salary_period=(h.get("salary") or {}).get("period") or "",
     )
 
 
@@ -193,6 +224,32 @@ def hire_request_pb(row: DictRow) -> pb.HireRequest:
     if row["decided_at"] is not None:
         req.decided_at.CopyFrom(_ts(row["decided_at"]))
     return req
+
+
+def model_request_pb(row: DictRow) -> pb.ModelRequest:
+    req = pb.ModelRequest(
+        request_id=str(row["request_id"]),
+        employee_id=row["employee_id"],
+        from_model=row["from_model"],
+        to_model=row["to_model"],
+        reason=row["reason"],
+        approver_id=row["approver_id"] or "",
+        status=MODEL_STATUS_TO_PB[row["status"]],
+        decided_by=row["decided_by"] or "",
+        decision_note=row["decision_note"],
+        new_version=row["new_version"] or 0,
+        created_at=_ts(row["created_at"]),
+    )
+    if row["decided_at"] is not None:
+        req.decided_at.CopyFrom(_ts(row["decided_at"]))
+    return req
+
+
+def _uuid(value: str, what: str) -> str:
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        raise BadRequest(f"{what} must be a UUID") from None
 
 
 def spec_from(request: pb.PublishVersionRequest) -> VersionSpec:
@@ -216,10 +273,13 @@ def spec_from(request: pb.PublishVersionRequest) -> VersionSpec:
 
 
 class WorkforceServicer(workforce_pb2_grpc.WorkforceServiceServicer):
-    def __init__(self, employees: Employees, org: Org, hiring: Hiring) -> None:
+    def __init__(
+        self, employees: Employees, org: Org, hiring: Hiring, models: ModelRequests
+    ) -> None:
         self.employees = employees
         self.org = org
         self.hiring = hiring
+        self.models = models
 
     async def _guard(
         self, context: grpc.aio.ServicerContext, call: Callable[[], Awaitable[T]]
@@ -227,7 +287,13 @@ class WorkforceServicer(workforce_pb2_grpc.WorkforceServiceServicer):
         """Map domain errors to gRPC status codes."""
         try:
             return await call()
-        except (BadRequest, ValidationError, ArithmeticError, InvalidPlacement) as exc:
+        except (
+            BadRequest,
+            ValidationError,
+            ArithmeticError,
+            InvalidPlacement,
+            InvalidModelRequest,
+        ) as exc:
             await _abort(context, grpc.StatusCode.INVALID_ARGUMENT, str(exc))
         except NotFound as exc:
             await _abort(context, grpc.StatusCode.NOT_FOUND, str(exc))
@@ -235,7 +301,7 @@ class WorkforceServicer(workforce_pb2_grpc.WorkforceServiceServicer):
             await _abort(context, grpc.StatusCode.ALREADY_EXISTS, str(exc))
         except Precondition as exc:
             await _abort(context, grpc.StatusCode.FAILED_PRECONDITION, str(exc))
-        except Forbidden as exc:
+        except (Forbidden, NotAllowed) as exc:
             await _abort(context, grpc.StatusCode.PERMISSION_DENIED, str(exc))
 
     async def CreateEmployee(
@@ -468,6 +534,81 @@ class WorkforceServicer(workforce_pb2_grpc.WorkforceServiceServicer):
             response = pb.DecideHireRequestResponse(request=hire_request_pb(row))
             if employee is not None:
                 response.employee.CopyFrom(employee_pb(employee))
+            return response
+
+        return await self._guard(context, call)
+
+    # ---- pay -------------------------------------------------------------------------------
+
+    async def SetSalary(
+        self, request: pb.SetSalaryRequest, context: grpc.aio.ServicerContext
+    ) -> pb.SetSalaryResponse:
+        async def call() -> pb.SetSalaryResponse:
+            _person_only(request.tenant, "set a salary")
+            row = await self.employees.set_salary(
+                _tenant(request.tenant),
+                request.employee_id,
+                salary_from(request.salary_usd, request.period),
+                by=_actor(request.tenant),
+            )
+            return pb.SetSalaryResponse(employee=employee_pb(row))
+
+        return await self._guard(context, call)
+
+    # ---- models ----------------------------------------------------------------------------
+
+    async def RequestModelChange(
+        self, request: pb.RequestModelChangeRequest, context: grpc.aio.ServicerContext
+    ) -> pb.RequestModelChangeResponse:
+        async def call() -> pb.RequestModelChangeResponse:
+            t = request.tenant
+            if t.actor.kind != common_pb2.ACTOR_KIND_EMPLOYEE or t.actor.id != request.employee_id:
+                raise Forbidden("an employee asks for a model change for itself only")
+            if not request.idempotency_key.value:
+                raise BadRequest("idempotency_key is required")
+            row = await self.models.request(
+                _tenant(t),
+                request.idempotency_key.value,
+                request.employee_id,
+                request.model.strip(),
+                request.reason,
+            )
+            return pb.RequestModelChangeResponse(request=model_request_pb(row))
+
+        return await self._guard(context, call)
+
+    async def ListModelRequests(
+        self, request: pb.ListModelRequestsRequest, context: grpc.aio.ServicerContext
+    ) -> pb.ListModelRequestsResponse:
+        async def call() -> pb.ListModelRequestsResponse:
+            rows = await self.models.list(
+                _tenant(request.tenant),
+                status=MODEL_STATUS_FROM_PB.get(request.status),
+                approver=request.approver_id or None,
+                employee_id=request.employee_id or None,
+            )
+            return pb.ListModelRequestsResponse(requests=[model_request_pb(r) for r in rows])
+
+        return await self._guard(context, call)
+
+    async def DecideModelRequest(
+        self, request: pb.DecideModelRequestRequest, context: grpc.aio.ServicerContext
+    ) -> pb.DecideModelRequestResponse:
+        async def call() -> pb.DecideModelRequestResponse:
+            t = request.tenant
+            if len(request.note) > 2_000:
+                raise BadRequest("note is at most 2,000 characters")
+            row, version = await self.models.decide(
+                _tenant(t),
+                _uuid(request.request_id, "request_id"),
+                request.approved,
+                request.note.strip(),
+                by=_actor(t),
+                by_person=t.actor.kind == common_pb2.ACTOR_KIND_HUMAN,
+            )
+            response = pb.DecideModelRequestResponse(request=model_request_pb(row))
+            if version is not None:
+                response.version.CopyFrom(version_pb(version))
             return response
 
         return await self._guard(context, call)

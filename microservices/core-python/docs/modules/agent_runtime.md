@@ -14,7 +14,8 @@ Temporal workers that execute the `EmployeeRun` workflow and the agent harness: 
 
 ## API
 - Temporal workflows: `EmployeeRun`; signals: approval, human_reply, pause, resume, cancel
-- read API for run history (UI)
+- read API for run history (UI): `GetRun` · `ListSteps` · `GetEmployeeUsage` (runs, tokens, model cost and time
+  on runs for one employee in a window; live runs only, for the weekly reviews)
 
 ## Events
 | Direction | Stream | Subjects |
@@ -32,6 +33,13 @@ and the run is pinned to it, so publishing a new version never changes a run alr
 become the prompt; the model, tool grants (with risk tiers), auto-approved R2 tools and limits come from the version.
 Tools are those in `tool_catalog.py`; a grant for a tool this runtime cannot run yet is skipped. Employees defined in
 code (the demo `summariser`) are the fallback. Paused employees do not start runs.
+
+Org tools follow the org, not the version: a version that grants `list_team` was hired into the org, so it also
+gets any org tool added since (`ORG_BASELINE`, the same set hiring grants), without publishing a new version.
+`list_team` shows each colleague's title, lead, department, model and weekly salary and finds colleagues by name,
+title or department. `request_model_change` asks for another model and, when the approver is an employee, gives
+it a stand-alone task to decide (the requester's reason fenced as data); `decide_model_request` decides, and
+workforce enforces who may.
 
 ## Depends on
 - Temporal

@@ -35,6 +35,17 @@ service CollaborationService {
   rpc ListStandups(ListStandupsRequest) returns (ListStandupsResponse);
   // Close the discussion now and go to the summary. FAILED_PRECONDITION once summarising.
   rpc EndStandupDiscussion(EndStandupDiscussionRequest) returns (EndStandupDiscussionResponse);
+
+  // Weekly reviews. Only the person (actor kind HUMAN) starts one or decides; anyone else gets
+  // PERMISSION_DENIED. Every active employee reports on its week from the facts the platform
+  // recorded, its lead recommends, the co-CEO sums up, and the person decides per employee.
+  // FAILED_PRECONDITION while another review is running.
+  rpc StartWeeklyReview(StartWeeklyReviewRequest) returns (StartWeeklyReviewResponse);
+  rpc GetWeeklyReview(GetWeeklyReviewRequest) returns (GetWeeklyReviewResponse);
+  rpc ListWeeklyReviews(ListWeeklyReviewsRequest) returns (ListWeeklyReviewsResponse);
+  // keep, watch or let_go. let_go pauses the employee (reversible: resume it). Deciding again
+  // replaces the verdict. FAILED_PRECONDITION until the review is done.
+  rpc DecideReport(DecideReportRequest) returns (DecideReportResponse);
 }
 
 enum ConversationKind {
@@ -240,4 +251,151 @@ message EndStandupDiscussionRequest {
 
 message EndStandupDiscussionResponse {
   Standup standup = 1;
+}
+
+// Where the company stands this week. The money figures and counts are computed from the reports;
+// the words are the co-CEO's.
+message Standing {
+  // US dollars a week, decimal strings.
+  string payroll_usd = 1;
+  string model_cost_usd = 2;
+  int32 people = 3;
+  // People without a salary.
+  int32 unpaid = 4;
+  // People with no work recorded in the week.
+  int32 idle = 5;
+  // Leads' recommendations: keep, watch, let_go -> how many.
+  map<string, int32> recommended = 6;
+  string where_we_stand = 7;
+  repeated string strong = 8;
+  repeated string concerns = 9;
+  // Who wrote where_we_stand (the co-CEO). Empty: computed only.
+  string by = 10;
+}
+
+message WeeklyReview {
+  string review_id = 1;
+  google.protobuf.Timestamp week_start = 2;
+  google.protobuf.Timestamp week_end = 3;
+  // collecting, recommending, summarising, done or failed.
+  string status = 4;
+  string started_by = 5;
+  int32 people = 6;
+  // Set once done.
+  Standing standing = 7;
+  string error = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp finished_at = 10;
+}
+
+message WorkItem {
+  string task_id = 1;
+  string title = 2;
+  // completed, failed, cancelled, queued, running or waiting_human.
+  string status = 3;
+  string output = 4;
+}
+
+message Highlight {
+  string task_id = 1;
+  string worth = 2;
+}
+
+message WeeklyReport {
+  string review_id = 1;
+  // Who they were that week.
+  string employee_id = 2;
+  string name = 3;
+  string title = 4;
+  string department_id = 5;
+  string manager_id = 6;
+  bool is_co_ceo = 7;
+  string model = 8;
+  // Empty when no salary is set.
+  string weekly_salary_usd = 9;
+
+  // Facts, from the task and run modules.
+  repeated WorkItem finished = 10;
+  repeated WorkItem failed = 11;
+  repeated WorkItem open = 12;
+  int32 runs = 13;
+  int32 completed_runs = 14;
+  int32 failed_runs = 15;
+  int64 tokens = 16;
+  string model_cost_usd = 17;
+  double run_hours = 18;
+  // More tasks than were read: the counts are "at least".
+  bool capped = 19;
+  bool idle = 20;
+
+  // The employee's own case: a claim, not evidence.
+  string case_summary = 21;
+  repeated Highlight highlights = 22;
+  // yes, partly, no or unclear.
+  string justified = 23;
+  string why = 24;
+  // Claims struck because they cited no task of this week.
+  int32 struck = 25;
+  // The case was not in the format asked for and is shown as written.
+  bool case_fallback = 26;
+
+  // The lead's recommendation. Empty recommended_by: nobody recommends (the co-CEO).
+  string recommended_by = 27;
+  // keep, watch or let_go.
+  string recommendation = 28;
+  string recommendation_reason = 29;
+  // Decided by a rule (no work, no lead), not a model.
+  bool recommendation_automatic = 30;
+
+  // The person's verdict. Empty until decided.
+  string verdict = 31;
+  string verdict_note = 32;
+  string decided_by = 33;
+  google.protobuf.Timestamp decided_at = 34;
+}
+
+message StartWeeklyReviewRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  wfk.common.v1.IdempotencyKey idempotency_key = 2;
+  // The week is the 7 days before week_end. Unset: now.
+  google.protobuf.Timestamp week_end = 3;
+}
+
+message StartWeeklyReviewResponse {
+  WeeklyReview review = 1;
+}
+
+message GetWeeklyReviewRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string review_id = 2;
+}
+
+message GetWeeklyReviewResponse {
+  WeeklyReview review = 1;
+  repeated WeeklyReport reports = 2;
+}
+
+message ListWeeklyReviewsRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  // At most 100, default 20. Newest first.
+  int32 limit = 2;
+}
+
+message ListWeeklyReviewsResponse {
+  repeated WeeklyReview reviews = 1;
+}
+
+message DecideReportRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string review_id = 2;
+  string employee_id = 3;
+  // keep, watch or let_go.
+  string verdict = 4;
+  string note = 5;
+}
+
+message DecideReportResponse {
+  WeeklyReport report = 1;
+  // True when let_go paused the employee.
+  bool paused = 2;
 }

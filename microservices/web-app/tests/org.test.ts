@@ -128,6 +128,8 @@ describe("organisation", () => {
                     instructions: "",
                     model: "local-mock",
                     maxCostUsd: "",
+                    salaryUsd: "",
+                    salaryPeriod: "",
                 },
             },
         });

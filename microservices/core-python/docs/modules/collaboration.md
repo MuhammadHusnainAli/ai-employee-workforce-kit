@@ -24,14 +24,16 @@ standups run by the co-CEO. Every message is kept, so the person can read every 
   stored answer without a second model call.
 - `StartStandup` (the whole company or one department) · `GetStandup` · `ListStandups` ·
   `EndStandupDiscussion`
+- weekly reviews (start and decide: a person only): `StartWeeklyReview` · `GetWeeklyReview` ·
+  `ListWeeklyReviews` · `DecideReport` (keep, watch or let_go; let_go pauses the employee through workforce)
 
 Who speaks comes from the tenant context: actor kind `EMPLOYEE` speaks as that employee, anyone else as the person.
 
 ## Events
 | Direction | Stream | Subjects |
 |---|---|---|
-| Out | `COLLAB` | `collab.message_posted` · `collab.standup_started` · `collab.standup_end_requested` · `collab.standup_finished` |
-| In | `COLLAB` (durable consumer `collaboration-standups`) | `collab.standup_started` starts the `Standup` workflow; a person's `collab.message_posted` in a standup and `collab.standup_end_requested` signal it |
+| Out | `COLLAB` | `collab.message_posted` · `collab.standup_started` · `collab.standup_end_requested` · `collab.standup_finished` · `collab.review_started` · `collab.review_finished` · `collab.review_decided` |
+| In | `COLLAB` (durable consumer `collaboration-standups`) | `collab.standup_started` starts the `Standup` workflow; a person's `collab.message_posted` in a standup and `collab.standup_end_requested` signal it; `collab.review_started` starts the `WeeklyReview` workflow |
 
 ## Standups
 `Standup` is a Temporal workflow on queue `collab` (workflow id `standup-<standup id>`). A standup is also a
@@ -46,8 +48,31 @@ conversation with the same id, so its updates, discussion and summary read like 
 4. Summary by the co-CEO: where we are, where we go, at most 10 next steps with an owner (an employee or
    `person`), risks. With `assign_next_steps`, each employee's step becomes a task, once per standup and step.
 
+## Weekly reviews
+`WeeklyReview` is a Temporal workflow on queue `collab` (workflow id `weekly-review-<review id>`). The person asks;
+every active employee reports on the 7 days before; the person decides whether each one's work justified its
+salary. One review runs at a time.
+
+1. Roster: every active employee with its title, lead, model and weekly salary.
+2. Facts, from the platform and not the employee: tasks finished, failed or cancelled in the week and still open
+   (`ListTasks`), and runs, tokens, model cost and time on runs (`GetEmployeeUsage` in agent_runtime). Evaluation
+   and shadow runs never count.
+3. The employee's case, one model call with its own model, five at a time. The facts are given as data (task
+   outputs fenced). Every highlight must cite one of its own tasks of the week; others are struck and counted.
+   An answer that is not the JSON asked for is kept whole and flagged. No work in the week: a fixed report, no
+   model call.
+4. Its lead's recommendation (its manager, else the co-CEO; the co-CEO itself gets none): keep, watch or let go,
+   reading the case as a claim and the facts as evidence. No work: a fixed "watch", no model call.
+5. The standing: payroll, model cost and counts are computed from the reports; the co-CEO adds a note. With no
+   co-CEO, the computed figures are said plainly.
+
+Every model answer is stored the first time (`weekly_reports`, `weekly_reviews`), so a retried step reads it back
+and never asks again, and the person decides on exactly what was written.
+
 ## Depends on
-- workforce module (`GetEmployee`, `GetVersion`): who a colleague is
+- workforce module (`GetEmployee`, `GetVersion`, `GetOrgChart`, `PauseEmployee`): who a colleague is; letting
+  someone go
+- agent_runtime (`GetEmployeeUsage`): what each employee's runs cost in the week
 - Model Gateway: colleagues' answers, standup updates and summaries
 - task module of core-rust (`ListTasks`, `CreateTask`): what everyone did; next steps as tasks
 - Temporal: the `Standup` workflow

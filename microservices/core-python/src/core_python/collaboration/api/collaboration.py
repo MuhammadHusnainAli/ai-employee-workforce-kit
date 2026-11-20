@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any, NoReturn, TypeVar
 
 import grpc
@@ -21,9 +22,11 @@ from core_python.collaboration.adapters.postgres.conversations import (
     Conversations,
     Who,
 )
+from core_python.collaboration.adapters.postgres.reviews import Reviews
 from core_python.collaboration.adapters.postgres.standups import Standups
 from core_python.collaboration.domain.conversations import MAX_CALL_TURNS, PERSON, speaker
 from core_python.collaboration.domain.errors import Closed, Invalid, NotAParticipant, NotFound
+from core_python.collaboration.domain.review import VERDICTS
 from core_python.collaboration.domain.standup import DISCUSSION_S
 
 T = TypeVar("T")
@@ -155,6 +158,116 @@ def standup_pb(row: DictRow) -> pb.Standup:
     return s
 
 
+class PersonOnly(Exception):
+    pass
+
+
+def _person_only(t: common_pb2.TenantContext, what: str) -> None:
+    if t.actor.kind != common_pb2.ACTOR_KIND_HUMAN:
+        raise PersonOnly(f"only the person (the CEO) can {what}")
+
+
+def review_id_of(value: str) -> str:
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        raise Invalid("review_id must be a UUID") from None
+
+
+def standing_pb(s: dict[str, Any] | None) -> pb.Standing:
+    if not s:
+        return pb.Standing()
+    return pb.Standing(
+        payroll_usd=str(s.get("payroll_usd", "0")),
+        model_cost_usd=str(s.get("model_cost_usd", "0")),
+        people=int(s.get("people", 0)),
+        unpaid=int(s.get("unpaid", 0)),
+        idle=int(s.get("idle", 0)),
+        recommended={str(k): int(v) for k, v in (s.get("recommended") or {}).items()},
+        where_we_stand=str(s.get("where_we_stand", "")),
+        strong=list(s.get("strong") or []),
+        concerns=list(s.get("concerns") or []),
+        by=str(s.get("by", "")),
+    )
+
+
+def review_pb(row: DictRow) -> pb.WeeklyReview:
+    r = pb.WeeklyReview(
+        review_id=str(row["review_id"]),
+        week_start=_ts(row["week_start"]),
+        week_end=_ts(row["week_end"]),
+        status=row["status"],
+        started_by=row["started_by"],
+        people=row["people"],
+        standing=standing_pb(row["standing"]),
+        error=row["error"],
+        created_at=_ts(row["created_at"]),
+    )
+    if row["finished_at"] is not None:
+        r.finished_at.CopyFrom(_ts(row["finished_at"]))
+    return r
+
+
+def _items(raw: list[dict[str, Any]]) -> list[pb.WorkItem]:
+    return [
+        pb.WorkItem(
+            task_id=t.get("task_id", ""),
+            title=t.get("title", ""),
+            status=t.get("status", ""),
+            output=(t.get("output") or "")[:2000],
+        )
+        for t in raw
+    ]
+
+
+def report_pb(row: DictRow) -> pb.WeeklyReport:
+    p, f, c = row["person"], row["facts"], row["case"]
+    rec = row["recommendation"] or {}
+    u = f.get("usage") or {}
+    salary = p.get("weekly_salary_usd")
+    r = pb.WeeklyReport(
+        review_id=str(row["review_id"]),
+        employee_id=row["employee_id"],
+        name=p.get("name", ""),
+        title=p.get("title", ""),
+        department_id=p.get("department_id", ""),
+        manager_id=p.get("manager_id", ""),
+        is_co_ceo=bool(p.get("is_co_ceo")),
+        model=p.get("model", ""),
+        weekly_salary_usd="" if salary is None else str(salary),
+        finished=_items(f.get("finished") or []),
+        failed=_items(f.get("failed") or []),
+        open=_items(f.get("open") or []),
+        runs=int(u.get("runs", 0)),
+        completed_runs=int(u.get("completed", 0)),
+        failed_runs=int(u.get("failed", 0)),
+        tokens=int(u.get("input_tokens", 0)) + int(u.get("output_tokens", 0)),
+        model_cost_usd=str(u.get("cost_usd", "0")),
+        run_hours=round(int(u.get("run_seconds", 0)) / 3600, 1),
+        capped=bool(f.get("capped")),
+        idle=bool(c.get("idle")),
+        case_summary=c.get("summary", ""),
+        highlights=[
+            pb.Highlight(task_id=h.get("task_id", ""), worth=h.get("worth", ""))
+            for h in c.get("highlights") or []
+        ],
+        justified=c.get("justified", "unclear"),
+        why=c.get("why", ""),
+        struck=int(c.get("struck", 0)),
+        case_fallback=bool(c.get("fallback")),
+        recommended_by=rec.get("by", ""),
+        recommendation=rec.get("verdict", ""),
+        recommendation_reason=rec.get("reason", ""),
+        recommendation_automatic=bool(rec.get("automatic")),
+        verdict=row["verdict"] or "",
+        verdict_note=row["verdict_note"],
+        decided_by=row["decided_by"] or "",
+    )
+    if row["decided_at"] is not None:
+        r.decided_at.CopyFrom(_ts(row["decided_at"]))
+    return r
+
+
 class CollaborationServicer(collaboration_pb2_grpc.CollaborationServiceServicer):
     def __init__(
         self,
@@ -162,11 +275,13 @@ class CollaborationServicer(collaboration_pb2_grpc.CollaborationServiceServicer)
         answerer: Answerer,
         colleagues: Colleagues,
         standups: Standups,
+        reviews: Reviews,
     ) -> None:
         self.conversations = conversations
         self.answerer = answerer
         self.colleagues = colleagues
         self.standups = standups
+        self.reviews = reviews
 
     async def _guard(
         self, context: grpc.aio.ServicerContext, call: Callable[[], Awaitable[T]]
@@ -179,7 +294,7 @@ class CollaborationServicer(collaboration_pb2_grpc.CollaborationServiceServicer)
             await _abort(context, grpc.StatusCode.NOT_FOUND, str(exc))
         except Closed as exc:
             await _abort(context, grpc.StatusCode.FAILED_PRECONDITION, str(exc))
-        except NotAParticipant as exc:
+        except (NotAParticipant, PersonOnly) as exc:
             await _abort(context, grpc.StatusCode.PERMISSION_DENIED, str(exc))
 
     async def SendMessage(
@@ -358,5 +473,81 @@ class CollaborationServicer(collaboration_pb2_grpc.CollaborationServiceServicer)
                 tenant_of(request.tenant), conversation_id_of(request.standup_id)
             )
             return pb.EndStandupDiscussionResponse(standup=standup_pb(row))
+
+        return await self._guard(context, call)
+
+    # ---- weekly reviews --------------------------------------------------------------------
+
+    async def StartWeeklyReview(
+        self, request: pb.StartWeeklyReviewRequest, context: grpc.aio.ServicerContext
+    ) -> pb.StartWeeklyReviewResponse:
+        async def call() -> pb.StartWeeklyReviewResponse:
+            _person_only(request.tenant, "ask for the weekly reports")
+            now = datetime.now(UTC)
+            until = request.week_end.ToDatetime(tzinfo=UTC) if request.HasField("week_end") else now
+            if until > now + timedelta(minutes=5):
+                raise Invalid("week_end cannot be in the future")
+            row = await self.reviews.start(
+                tenant_of(request.tenant),
+                key_of(request.idempotency_key),
+                since=until - timedelta(days=7),
+                until=until,
+                started_by=who(request.tenant).author,
+            )
+            return pb.StartWeeklyReviewResponse(review=review_pb(row))
+
+        return await self._guard(context, call)
+
+    async def GetWeeklyReview(
+        self, request: pb.GetWeeklyReviewRequest, context: grpc.aio.ServicerContext
+    ) -> pb.GetWeeklyReviewResponse:
+        async def call() -> pb.GetWeeklyReviewResponse:
+            review, reports = await self.reviews.get(
+                tenant_of(request.tenant), review_id_of(request.review_id)
+            )
+            return pb.GetWeeklyReviewResponse(
+                review=review_pb(review), reports=[report_pb(r) for r in reports]
+            )
+
+        return await self._guard(context, call)
+
+    async def ListWeeklyReviews(
+        self, request: pb.ListWeeklyReviewsRequest, context: grpc.aio.ServicerContext
+    ) -> pb.ListWeeklyReviewsResponse:
+        async def call() -> pb.ListWeeklyReviewsResponse:
+            limit = request.limit or 20
+            if not 1 <= limit <= 100:
+                raise Invalid("limit must be 1 to 100")
+            rows = await self.reviews.list(tenant_of(request.tenant), limit)
+            return pb.ListWeeklyReviewsResponse(reviews=[review_pb(r) for r in rows])
+
+        return await self._guard(context, call)
+
+    async def DecideReport(
+        self, request: pb.DecideReportRequest, context: grpc.aio.ServicerContext
+    ) -> pb.DecideReportResponse:
+        async def call() -> pb.DecideReportResponse:
+            _person_only(request.tenant, "decide on an employee")
+            if request.verdict not in VERDICTS:
+                raise Invalid("verdict must be keep, watch or let_go")
+            if len(request.note) > 2_000:
+                raise Invalid("note is at most 2,000 characters")
+            tenant, review_id = tenant_of(request.tenant), review_id_of(request.review_id)
+            review, reports = await self.reviews.get(tenant, review_id)
+            if review["status"] != "done":
+                raise Closed("the review is still being written: decide once it is done")
+            if request.employee_id not in {r["employee_id"] for r in reports}:
+                raise Invalid(f"{request.employee_id} is not in this review")
+            by = who(request.tenant).author
+            # Pause first: if it fails nothing is recorded, and a retry pauses again harmlessly.
+            if request.verdict == "let_go":
+                await self.colleagues.pause(tenant, request.employee_id, by)
+            row = await self.reviews.decide(
+                tenant, review_id, request.employee_id, request.verdict,
+                request.note.strip(), by=by,
+            )  # fmt: skip
+            return pb.DecideReportResponse(
+                report=report_pb(row), paused=request.verdict == "let_go"
+            )
 
         return await self._guard(context, call)

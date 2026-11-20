@@ -1,9 +1,10 @@
-"""The collaboration module's background part: the Standup worker (queue `collab`) and the
-inbox that turns its own events into workflow starts and signals."""
+"""The collaboration module's background part: the Standup and WeeklyReview worker (queue
+`collab`) and the inbox that turns its own events into workflow starts and signals."""
 
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Any
 
 from temporalio.client import Client
@@ -15,6 +16,9 @@ from temporalio.worker import Worker
 from wfk_platform.db import Conn
 from wfk_platform.outbox import CloudEvent
 
+from core_python.collaboration.review.activities import ReviewActivities
+from core_python.collaboration.review.types import ReviewInput
+from core_python.collaboration.review.workflow import WeeklyReview
 from core_python.collaboration.standup.activities import StandupActivities
 from core_python.collaboration.standup.types import TASK_QUEUE, StandupInput
 from core_python.collaboration.standup.workflow import Standup
@@ -24,12 +28,22 @@ log = logging.getLogger(__name__)
 CONSUMER = "collaboration-standups"
 
 
-def build_worker(client: Client, activities: StandupActivities, queue: str = TASK_QUEUE) -> Worker:
-    return Worker(client, task_queue=queue, workflows=[Standup], activities=activities.all())
+def build_worker(
+    client: Client,
+    activities: StandupActivities,
+    queue: str = TASK_QUEUE,
+    reviews: ReviewActivities | None = None,
+) -> Worker:
+    acts = activities.all() + (reviews.all() if reviews else [])
+    return Worker(client, task_queue=queue, workflows=[Standup, WeeklyReview], activities=acts)
 
 
 def workflow_id(standup_id: str) -> str:
     return f"standup-{standup_id}"
+
+
+def review_workflow_id(review_id: str) -> str:
+    return f"weekly-review-{review_id}"
 
 
 class StandupEvents:
@@ -38,6 +52,7 @@ class StandupEvents:
     collab.standup_started         start the Standup (REJECT_DUPLICATE: a standup runs once)
     collab.message_posted          the person spoke in a standup: person_posted
     collab.standup_end_requested   end_discussion
+    collab.review_started          start the WeeklyReview (REJECT_DUPLICATE: a review runs once)
     """
 
     def __init__(self, client: Client, queue: str = TASK_QUEUE) -> None:
@@ -65,6 +80,23 @@ class StandupEvents:
                     )
                 except WorkflowAlreadyStartedError:
                     log.info("standup already started", extra={"standup_id": inp.standup_id})
+            case "collab.review_started":
+                review = ReviewInput(
+                    tenant_id=str(event.tenantid),
+                    review_id=str(data["review_id"]),
+                    since=datetime.fromisoformat(str(data["since"])),
+                    until=datetime.fromisoformat(str(data["until"])),
+                )
+                try:
+                    await self.client.start_workflow(
+                        WeeklyReview.run,
+                        review,
+                        id=review_workflow_id(review.review_id),
+                        task_queue=self.queue,
+                        id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
+                    )
+                except WorkflowAlreadyStartedError:
+                    log.info("weekly review already started", extra={"review_id": review.review_id})
             case "collab.message_posted":
                 if data.get("kind") == "standup" and data.get("author_kind") == "person":
                     await self._signal(str(data["conversation_id"]), Standup.person_posted)
@@ -90,12 +122,14 @@ async def run_workers(settings: Any, *, stop: Any, db: Any) -> None:
     import grpc
     from temporalio.contrib.pydantic import pydantic_data_converter
 
+    from wfk.agent_runtime.v1 import runs_pb2_grpc
     from wfk.task_service.v1 import tasks_pb2_grpc
     from wfk.workforce_service.v1 import workforce_pb2_grpc
     from wfk_platform.messaging import run_inbox_consumer
 
     from core_python.collaboration.adapters.answerer import gateway_provider
     from core_python.collaboration.adapters.postgres.conversations import Conversations
+    from core_python.collaboration.adapters.postgres.reviews import Reviews
     from core_python.collaboration.adapters.postgres.standups import Standups
     from core_python.collaboration.app import STREAM, source
 
@@ -105,13 +139,20 @@ async def run_workers(settings: Any, *, stop: Any, db: Any) -> None:
         data_converter=pydantic_data_converter,
     )
     conversations = Conversations(db, source(settings))
+    workforce = workforce_pb2_grpc.WorkforceServiceStub(
+        grpc.aio.insecure_channel(settings.workforce_address)
+    )
+    tasks = tasks_pb2_grpc.TaskServiceStub(grpc.aio.insecure_channel(settings.task_address))
+    provider = gateway_provider(settings.model_gateway_url, settings.model_gateway_key)
     activities = StandupActivities(
-        Standups(db, source(settings), conversations),
-        workforce_pb2_grpc.WorkforceServiceStub(
-            grpc.aio.insecure_channel(settings.workforce_address)
-        ),
-        tasks_pb2_grpc.TaskServiceStub(grpc.aio.insecure_channel(settings.task_address)),
-        gateway_provider(settings.model_gateway_url, settings.model_gateway_key),
+        Standups(db, source(settings), conversations), workforce, tasks, provider
+    )
+    reviews = ReviewActivities(
+        Reviews(db, source(settings)),
+        workforce,
+        tasks,
+        runs_pb2_grpc.RunServiceStub(grpc.aio.insecure_channel(settings.runs_address)),
+        provider,
     )
     inbox = asyncio.create_task(
         run_inbox_consumer(
@@ -125,7 +166,7 @@ async def run_workers(settings: Any, *, stop: Any, db: Any) -> None:
         )
     )
     try:
-        async with build_worker(client, activities):
+        async with build_worker(client, activities, reviews=reviews):
             log.info("standup worker started")
             await stop.wait()
     finally:
