@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, when } from "./api";
 import { Avatar, ErrorLine } from "./bits";
-import type { Org } from "./org";
+import { type Org, weekly } from "./org";
 
 export interface Employee {
     id: string;
@@ -252,6 +252,174 @@ interface Place {
     department: string | null;
     manager: string | null;
     is_co_ceo: boolean;
+    model: string | null;
+    salary_usd: string | null;
+    salary_period: "hour" | "year" | null;
+    weekly_salary_usd: string | null;
+}
+
+interface ModelRequest {
+    id: string;
+    employee_id: string;
+    from_model: string;
+    to_model: string;
+    reason: string;
+    approver_id: string | null;
+    status: "pending" | "approved" | "rejected";
+    decided_by: string | null;
+    decision_note: string;
+    new_version: number | null;
+    created_at: string | null;
+}
+
+/** What the person pays: an amount per hour or per year. The week is what the work must clear. */
+function SalaryEditor({
+    employeeId,
+    place,
+    onDone,
+}: {
+    employeeId: string;
+    place: Place;
+    onDone: () => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const [amount, setAmount] = useState(place.salary_usd ?? "");
+    const [period, setPeriod] = useState<"hour" | "year">(place.salary_period ?? "year");
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    async function save(e: React.FormEvent) {
+        e.preventDefault();
+        setBusy(true);
+        setError(null);
+        try {
+            await api(`/org/people/${employeeId}/salary`, {
+                method: "POST",
+                body: { salary_usd: amount.trim(), salary_period: period },
+            });
+            setOpen(false);
+            onDone();
+        } catch (err) {
+            setError((err as Error).message);
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    if (!open) {
+        return (
+            <button type="button" className="quiet small" onClick={() => setOpen(true)}>
+                {place.weekly_salary_usd ? "Change salary" : "Set salary"}
+            </button>
+        );
+    }
+    return (
+        <form className="salary-form" onSubmit={save}>
+            <label>
+                <span>Salary ($)</span>
+                <input
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="Empty clears it"
+                    autoFocus
+                />
+            </label>
+            <label>
+                <span>Per</span>
+                <select
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value as "hour" | "year")}
+                >
+                    <option value="year">Year</option>
+                    <option value="hour">Hour</option>
+                </select>
+            </label>
+            <button type="submit" disabled={busy}>
+                Save
+            </button>
+            <button type="button" className="quiet" onClick={() => setOpen(false)}>
+                Cancel
+            </button>
+            <ErrorLine error={error} />
+        </form>
+    );
+}
+
+/** This employee's requests for another model. The department head decides; the person can
+ * overrule. Approving publishes a new version; running tasks keep the old model. */
+function ModelRequests({ employeeId, onChange }: { employeeId: string; onChange: () => void }) {
+    const [requests, setRequests] = useState<ModelRequest[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const load = useCallback(() => {
+        api<{ requests: ModelRequest[] }>(`/model-requests?employee=${employeeId}`)
+            .then((r) => setRequests(r.requests))
+            .catch((e: Error) => setError(e.message));
+    }, [employeeId]);
+    useEffect(load, [load]);
+
+    async function decide(id: string, approved: boolean) {
+        setError(null);
+        try {
+            await api(`/model-requests/${id}/decide`, {
+                method: "POST",
+                body: { approved, note: approved ? "Approved by the CEO." : "Not now." },
+            });
+            load();
+            onChange();
+        } catch (err) {
+            setError((err as Error).message);
+        }
+    }
+
+    if (!requests?.length && !error) return null;
+    return (
+        <section className="model-requests" aria-label="Model requests">
+            <h3>Model requests</h3>
+            <ErrorLine error={error} />
+            <ul>
+                {(requests ?? []).slice(0, 5).map((r) => (
+                    <li key={r.id} data-status={r.status}>
+                        <p>
+                            <strong>
+                                {r.from_model} to {r.to_model}
+                            </strong>{" "}
+                            <span className="meta">asked {when(r.created_at)}</span>
+                        </p>
+                        <p className="prose">{r.reason}</p>
+                        {r.status === "pending" ? (
+                            <div className="row-actions">
+                                <span className="meta">
+                                    Waiting for {r.approver_id ?? "you"}. You can decide now.
+                                </span>
+                                <button
+                                    type="button"
+                                    className="small"
+                                    onClick={() => decide(r.id, true)}
+                                >
+                                    Approve
+                                </button>
+                                <button
+                                    type="button"
+                                    className="quiet small"
+                                    onClick={() => decide(r.id, false)}
+                                >
+                                    Refuse
+                                </button>
+                            </div>
+                        ) : (
+                            <p className="meta">
+                                {r.status === "approved" ? "Approved" : "Refused"} by {r.decided_by}
+                                {r.new_version ? `, now version ${r.new_version}` : ""}
+                                {r.decision_note ? `: ${r.decision_note}` : ""}
+                            </p>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
 }
 
 function EmployeeDetail({
@@ -317,6 +485,36 @@ function EmployeeDetail({
                     {e.status === "paused" ? "Paused" : "Working"}
                 </span>
             </header>
+            <div className="person-pay">
+                <div>
+                    <span className="label">Model</span>
+                    <span className="value">{v?.model ?? place?.model ?? "None yet"}</span>
+                </div>
+                <div>
+                    <span className="label">Salary</span>
+                    <span className="value">
+                        {place && weekly(place) ? (
+                            <>
+                                {weekly(place)}{" "}
+                                <span className="meta">
+                                    (${Number(place.salary_usd).toLocaleString()} a{" "}
+                                    {place.salary_period})
+                                </span>
+                            </>
+                        ) : (
+                            "Not set"
+                        )}
+                    </span>
+                </div>
+                {place && (
+                    <SalaryEditor
+                        key={place.salary_usd ?? ""}
+                        employeeId={e.id}
+                        place={place}
+                        onDone={onChange}
+                    />
+                )}
+            </div>
             <div className="row-actions person-actions">
                 <Link href={`/tasks?employee=${e.id}`}>Give it a task</Link>
                 <Link href={`/conversations?participant=${e.id}`}>Conversations</Link>
@@ -356,6 +554,7 @@ function EmployeeDetail({
                     <p className="meta">{detail ? "No version published yet." : "Loading."}</p>
                 )
             )}
+            <ModelRequests employeeId={e.id} onChange={onChange} />
         </article>
     );
 }
@@ -376,6 +575,10 @@ function placesOf(o: Org): Map<string, Place> {
                 department: p.department_id ? (dept.get(p.department_id) ?? p.department_id) : null,
                 manager: p.manager_id ? (name.get(p.manager_id) ?? p.manager_id) : null,
                 is_co_ceo: p.is_co_ceo,
+                model: p.model,
+                salary_usd: p.salary_usd,
+                salary_period: p.salary_period,
+                weekly_salary_usd: p.weekly_salary_usd,
             },
         ]),
     );

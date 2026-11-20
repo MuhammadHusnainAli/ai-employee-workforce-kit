@@ -13,6 +13,9 @@ service RunService {
   rpc GetRun(GetRunRequest) returns (GetRunResponse);
   // A run's ledger entries, oldest first, a page at a time.
   rpc ListSteps(ListStepsRequest) returns (ListStepsResponse);
+  // What one employee's live runs used in a window: runs, tokens, model cost and time on runs.
+  // Evaluation and shadow runs are practice and never count.
+  rpc GetEmployeeUsage(GetEmployeeUsageRequest) returns (GetEmployeeUsageResponse);
 }
 
 enum RunStatus {
@@ -82,4 +85,24 @@ message ListStepsRequest {
 message ListStepsResponse {
   repeated Step steps = 1;
   wfk.common.v1.PageResponse page = 2;
+}
+
+message GetEmployeeUsageRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string employee_id = 2;
+  // Runs started in [since, until). Both required.
+  google.protobuf.Timestamp since = 3;
+  google.protobuf.Timestamp until = 4;
+}
+
+message GetEmployeeUsageResponse {
+  int32 runs = 1;
+  int32 completed = 2;
+  int32 failed = 3;
+  int64 input_tokens = 4;
+  int64 output_tokens = 5;
+  // US dollars, as a decimal string.
+  string cost_usd = 6;
+  // Seconds from start to last update, summed over finished runs (waiting time included).
+  int64 run_seconds = 7;
 }

@@ -1439,3 +1439,441 @@ button.danger:hover {
         flex-wrap: wrap;
     }
 }
+
+/* ---- pay and models ---------------------------------------------------------------------- */
+
+.org-card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.tag {
+    font-size: 0.72rem;
+    line-height: 1.5;
+    padding: 0 0.45rem;
+    border-radius: 999px;
+    background: var(--fog);
+    color: var(--ink-soft);
+    border: 1px solid var(--line);
+    white-space: nowrap;
+}
+
+.tag-pay {
+    background: var(--teal-wash);
+    color: var(--teal);
+    border-color: color-mix(in srgb, var(--teal) 25%, transparent);
+    font-weight: 700;
+}
+
+button.small {
+    padding: 0.2rem 0.65rem;
+    font-size: var(--step--1);
+}
+
+.person-pay {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 2rem;
+    padding: 0.85rem 1rem;
+    background: var(--fog);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.person-pay .label,
+.stat .label,
+.report-numbers .label {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-faint);
+}
+
+.person-pay .value {
+    font-weight: 700;
+}
+
+.salary-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem;
+}
+
+.salary-form label {
+    width: 9rem;
+}
+
+.model-requests h3,
+.report-body h3 {
+    font-size: var(--step-0);
+    margin: 0 0 0.5rem;
+}
+
+.model-requests ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.model-requests li {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.model-requests li[data-status="pending"] {
+    border-color: var(--amber);
+    background: var(--amber-wash);
+}
+
+.model-requests p {
+    margin: 0 0 0.35rem;
+}
+
+/* ---- weekly reports ------------------------------------------------------------------------ */
+
+.weeks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 1.25rem;
+}
+
+.week-pill,
+.tab {
+    background: var(--paper);
+    color: var(--ink-soft);
+    border: 1px solid var(--line);
+    box-shadow: none;
+    font-weight: 400;
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+}
+
+.week-pill:hover,
+.tab:hover {
+    background: var(--teal-wash);
+    color: var(--teal);
+}
+
+.week-pill[aria-pressed="true"],
+.tab[aria-pressed="true"] {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: #fff;
+    font-weight: 700;
+}
+
+.progress {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: baseline;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    border-radius: var(--radius);
+    background: var(--teal-wash);
+    border: 1px solid color-mix(in srgb, var(--teal) 25%, transparent);
+}
+
+.progress-failed {
+    background: var(--red-wash);
+    border-color: color-mix(in srgb, var(--red) 30%, transparent);
+}
+
+.standing {
+    margin-bottom: 2rem;
+}
+
+.standing > h2 {
+    margin-bottom: 0.75rem;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.stat {
+    display: grid;
+    gap: 0.2rem;
+    align-content: start;
+    padding: 1rem 1.1rem;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.stat .big {
+    font-family: var(--font-display), Georgia, serif;
+    font-size: var(--step-2);
+    font-weight: 600;
+    line-height: 1.1;
+}
+
+.recs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.2rem;
+}
+
+.ceo-note {
+    margin: 1rem 0 0;
+    padding: 1rem 1.25rem;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--teal);
+    border-radius: var(--radius);
+}
+
+.ceo-note footer {
+    margin-top: 0.5rem;
+}
+
+.people-notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    margin: 0.75rem 0 0;
+}
+
+.verdict {
+    display: inline-block;
+    font-size: var(--step--1);
+    font-weight: 700;
+    padding: 0.05rem 0.6rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.verdict-keep {
+    background: var(--teal-wash);
+    color: var(--teal);
+}
+
+.verdict-watch {
+    background: var(--amber-wash);
+    color: var(--amber);
+}
+
+.verdict-let_go {
+    background: var(--red-wash);
+    color: var(--red);
+}
+
+.reports-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.tabs {
+    display: flex;
+    gap: 0.3rem;
+}
+
+.reports {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+}
+
+.report {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.report-keep {
+    border-left-color: var(--teal);
+}
+
+.report-watch {
+    border-left-color: var(--amber);
+}
+
+.report-let_go {
+    border-left-color: var(--red);
+}
+
+.report-head {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: auto minmax(10rem, 1.2fr) minmax(0, 2fr) auto;
+    gap: 0.75rem 1.25rem;
+    align-items: center;
+    width: 100%;
+    padding: 0.85rem 1.1rem;
+}
+
+.report-head:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: -3px;
+}
+
+.report-head:hover .task-title {
+    color: var(--teal);
+}
+
+.report-who {
+    display: grid;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.report-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.5rem;
+    font-weight: 700;
+}
+
+.report-numbers .bad {
+    color: var(--red);
+    font-weight: 400;
+}
+
+.report-verdicts {
+    display: flex;
+    flex-direction: column;
+    align-items: end;
+    gap: 0.3rem;
+}
+
+.undecided {
+    font-size: var(--step--1);
+    color: var(--amber);
+    font-weight: 700;
+}
+
+.decided {
+    font-size: var(--step--1);
+    font-weight: 700;
+}
+
+.decided-keep {
+    color: var(--teal);
+}
+
+.decided-watch {
+    color: var(--amber);
+}
+
+.decided-let_go {
+    color: var(--red);
+}
+
+.report-body {
+    border-top: 1px solid var(--line);
+    padding: 1.1rem;
+    display: grid;
+    gap: 1.25rem;
+}
+
+.report-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+}
+
+.report-body p {
+    margin: 0 0 0.6rem;
+}
+
+.work h4 {
+    margin: 0.5rem 0 0.25rem;
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+}
+
+.work ul,
+.highlights {
+    margin: 0 0 0.6rem;
+    padding-left: 1.1rem;
+    display: grid;
+    gap: 0.3rem;
+}
+
+.clamp {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin: 0.1rem 0 0;
+}
+
+.claim-note {
+    font-style: italic;
+}
+
+.struck {
+    color: var(--red);
+    font-size: var(--step--1);
+    font-weight: 700;
+}
+
+.decide {
+    display: grid;
+    gap: 0.6rem;
+    padding-top: 1rem;
+    border-top: 1px dashed var(--line);
+}
+
+.verdict-btn {
+    min-width: 6rem;
+    box-shadow: none;
+}
+
+.verdict-btn-keep {
+    background: var(--teal);
+}
+
+.verdict-btn-watch {
+    background: var(--amber);
+}
+
+.verdict-btn-let_go {
+    background: var(--red);
+}
+
+.verdict-btn[aria-pressed="true"] {
+    outline: 3px solid color-mix(in srgb, var(--ink) 35%, transparent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 1000px) {
+    .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .report-head {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .report-numbers,
+    .report-verdicts {
+        grid-column: 1 / -1;
+    }
+    .report-verdicts {
+        flex-direction: row;
+        align-items: center;
+    }
+    .report-cols {
+        grid-template-columns: 1fr;
+    }
+}
