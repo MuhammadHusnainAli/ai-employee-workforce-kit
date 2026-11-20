@@ -1878,8 +1878,42 @@ button.small {
     }
 }
 
-/* The organisation page is the chart alone: give it the height of the window. */
+/* The organisation page is the chart alone, drawn on the page itself across the whole width.
+   It never scrolls sideways: a wide company is scaled down to fit (org.tsx). */
+.main:has(.org-chart-full) {
+    max-width: none;
+}
+
 .org-chart-full {
-    min-height: calc(100vh - 9rem);
-    padding-top: 2rem;
+    --tree-line: color-mix(in srgb, var(--teal) 30%, var(--line));
+    --tree-gap: 1.5rem;
+    position: relative;
+    overflow: hidden;
+    padding-top: 0.5rem;
+}
+
+.org-chart-full > .org-tree {
+    position: absolute;
+    top: 0.5rem;
+    left: 50%;
+    width: max-content;
+    min-width: 0;
+    transform-origin: top center;
+}
+
+/* Compact cards on the full-page chart, so a wide company needs less shrinking to fit. */
+.org-chart-full .org-tree li {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+}
+
+.org-chart-full .org-card {
+    width: 10.5rem;
+    padding: 0.6rem 0.65rem;
+}
+
+.org-chart-full .avatar-md {
+    width: 2.1rem;
+    height: 2.1rem;
+    font-size: 0.78rem;
 }

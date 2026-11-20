@@ -530,15 +530,26 @@ export function OrgView({ initial }: { initial: Org | null }) {
         };
     }, [org]);
 
-    // Open the chart centred on you when the company is wider than the page.
-    const chart = useRef<HTMLDivElement>(null);
-    const centred = useRef(false);
+    // Fit the whole chart to the screen: no sideways scrolling. A company wider than the page
+    // is drawn smaller; it fits again whenever the window or the chart (a branch shown or
+    // hidden) changes size.
+    const frame = useRef<HTMLDivElement>(null);
+    const tree = useRef<HTMLUListElement>(null);
+    const [fit, setFit] = useState({ scale: 1, height: 0 });
     useEffect(() => {
-        const el = chart.current;
-        if (!el || !org || centred.current) return;
-        el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-        centred.current = true;
-    }, [org]);
+        const box = frame.current;
+        const t = tree.current;
+        if (!box || !t) return;
+        const measure = () => {
+            const scale = Math.min(1, box.clientWidth / Math.max(t.scrollWidth, 1));
+            setFit({ scale, height: t.scrollHeight * scale + 32 }); // room for the last row's toggles
+        };
+        measure();
+        const seen = new ResizeObserver(measure);
+        seen.observe(box);
+        seen.observe(t);
+        return () => seen.disconnect();
+    }, []);
 
     return (
         <>
@@ -546,8 +557,17 @@ export function OrgView({ initial }: { initial: Org | null }) {
                 <h1>Organisation</h1>
             </header>
             <ErrorLine error={error} />
-            <div className="org-chart org-chart-full" ref={chart} aria-busy={org === null}>
-                <ul className="org-tree">
+            <div
+                className="org-chart-full"
+                ref={frame}
+                aria-busy={org === null}
+                style={{ height: fit.height || undefined }}
+            >
+                <ul
+                    className="org-tree"
+                    ref={tree}
+                    style={{ transform: `translateX(-50%) scale(${fit.scale})` }}
+                >
                     <li>
                         <div className="org-card org-card-you">
                             <span className="org-card-main">
