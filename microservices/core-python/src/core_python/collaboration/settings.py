@@ -21,3 +21,5 @@ class Settings(ServiceSettings):
     workforce_address: str = "127.0.0.1:7001"
     # Tasks (the task module of core-rust): standups read real task status.
     task_address: str = "127.0.0.1:7002"
+    # The run ledger (agent_runtime's RunService): weekly reviews read what each run cost.
+    runs_address: str = "127.0.0.1:7001"

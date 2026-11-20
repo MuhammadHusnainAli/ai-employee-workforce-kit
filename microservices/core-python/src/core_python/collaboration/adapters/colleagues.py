@@ -17,15 +17,23 @@ class Colleagues(Protocol):
         """The employee, or None when there is no such employee or it has no version yet."""
         ...
 
+    async def pause(self, tenant_id: str, employee_id: str, by: str) -> None:
+        """Pause the employee (letting it go). Repeating it is fine."""
+        ...
+
 
 class StaticColleagues:
     """Colleagues defined in code (tests)."""
 
     def __init__(self, people: dict[str, Colleague]) -> None:
         self.people = people
+        self.paused: list[str] = []
 
     async def get(self, tenant_id: str, employee_id: str) -> Colleague | None:
         return self.people.get(employee_id)
+
+    async def pause(self, tenant_id: str, employee_id: str, by: str) -> None:
+        self.paused.append(employee_id)
 
 
 class WorkforceColleagues:
@@ -58,4 +66,13 @@ class WorkforceColleagues:
             instructions=v.instructions,
             model=v.model,
             status="paused" if e.status == workforce_pb2.EMPLOYEE_STATUS_PAUSED else "active",
+        )
+
+    async def pause(self, tenant_id: str, employee_id: str, by: str) -> None:
+        tenant = common_pb2.TenantContext(
+            tenant_id=tenant_id, actor=common_pb2.Actor(kind=common_pb2.ACTOR_KIND_HUMAN, id=by)
+        )
+        await self.stub.PauseEmployee(
+            workforce_pb2.PauseEmployeeRequest(tenant=tenant, employee_id=employee_id),
+            timeout=self.deadline_s,
         )
