@@ -592,6 +592,22 @@ Notes for later:
 - A department head approves a model upgrade on its own authority, as asked. A spend cap that sends costly
   upgrades to the person instead is a small rule to add in `model_requests.approver_for` if wanted.
 
+## Phase Q: Offboarding, model settings and the employee pop-up
+
+Everyone reports to the co-CEO; offboarding that informs the team and its leads; deleting; models and providers
+added from the web app; a pop-up with everything about an employee. Design:
+[docs/superpowers/specs/2026-11-20-offboarding-models-profile-design.md](docs/superpowers/specs/2026-11-20-offboarding-models-profile-design.md).
+Branch: `build/offboarding-and-models`.
+
+| # | Task | Commit message |
+|---|---|---|
+| Q.1 | Everyone but the co-CEO has a manager; time zones | `Put everyone under the co-CEO and add time zones` |
+| Q.2 | Offboarding and deleting in workforce; offboarded never run | `Add offboarding and deleting employees` |
+| Q.3 | Collaboration informs the team and cancels open tasks | `Inform the team when someone is offboarded` |
+| Q.4 | `models` module over the gateway's model store | `Add a models module over the gateway` |
+| Q.5 | Web app: pop-up, offboard and delete, model settings | `Add employee pop-up, offboarding and model settings` |
+| Q.6 | Compose, end to end check, docs | `Run offboarding and model settings end to end` |
+
 ## Phase 8: Learning and evaluation (Brain steps 5 and 6)
 
 Consolidation workflow, credit assignment from `recall_log`, Evaluation Service on the harness `Evaluator`, skills
