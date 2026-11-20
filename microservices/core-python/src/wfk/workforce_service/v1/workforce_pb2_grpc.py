@@ -126,6 +126,21 @@ class WorkforceServiceStub:
                 request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryRequest.SerializeToString,
                 response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryResponse.FromString,
                 _registered_method=True)
+        self.RequestModelChange = channel.unary_unary(
+                '/wfk.workforce_service.v1.WorkforceService/RequestModelChange',
+                request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.RequestModelChangeRequest.SerializeToString,
+                response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.RequestModelChangeResponse.FromString,
+                _registered_method=True)
+        self.ListModelRequests = channel.unary_unary(
+                '/wfk.workforce_service.v1.WorkforceService/ListModelRequests',
+                request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.ListModelRequestsRequest.SerializeToString,
+                response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.ListModelRequestsResponse.FromString,
+                _registered_method=True)
+        self.DecideModelRequest = channel.unary_unary(
+                '/wfk.workforce_service.v1.WorkforceService/DecideModelRequest',
+                request_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideModelRequestRequest.SerializeToString,
+                response_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideModelRequestResponse.FromString,
+                _registered_method=True)
 
 
 class WorkforceServiceServicer:
@@ -261,6 +276,29 @@ class WorkforceServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def RequestModelChange(self, request, context):
+        """Models. An employee asks to think with another model, for itself only. The approver is fixed
+        when it asks: the head of its department, else the co-CEO, else the person. FAILED_PRECONDITION
+        when it already has a request waiting. INVALID_ARGUMENT for a model the company does not use.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListModelRequests(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DecideModelRequest(self, request, context):
+        """The approver or any person decides; anyone else gets PERMISSION_DENIED. Approving publishes
+        a new version with the new model; running tasks keep their version.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_WorkforceServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -353,6 +391,21 @@ def add_WorkforceServiceServicer_to_server(servicer, server):
                     servicer.SetSalary,
                     request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryRequest.FromString,
                     response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryResponse.SerializeToString,
+            ),
+            'RequestModelChange': grpc.unary_unary_rpc_method_handler(
+                    servicer.RequestModelChange,
+                    request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.RequestModelChangeRequest.FromString,
+                    response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.RequestModelChangeResponse.SerializeToString,
+            ),
+            'ListModelRequests': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListModelRequests,
+                    request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.ListModelRequestsRequest.FromString,
+                    response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.ListModelRequestsResponse.SerializeToString,
+            ),
+            'DecideModelRequest': grpc.unary_unary_rpc_method_handler(
+                    servicer.DecideModelRequest,
+                    request_deserializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideModelRequestRequest.FromString,
+                    response_serializer=wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideModelRequestResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -843,6 +896,87 @@ class WorkforceService:
             '/wfk.workforce_service.v1.WorkforceService/SetSalary',
             wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryRequest.SerializeToString,
             wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.SetSalaryResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RequestModelChange(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.workforce_service.v1.WorkforceService/RequestModelChange',
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.RequestModelChangeRequest.SerializeToString,
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.RequestModelChangeResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListModelRequests(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.workforce_service.v1.WorkforceService/ListModelRequests',
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.ListModelRequestsRequest.SerializeToString,
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.ListModelRequestsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DecideModelRequest(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/wfk.workforce_service.v1.WorkforceService/DecideModelRequest',
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideModelRequestRequest.SerializeToString,
+            wfk_dot_workforce__service_dot_v1_dot_workforce__pb2.DecideModelRequestResponse.FromString,
             options,
             channel_credentials,
             insecure,

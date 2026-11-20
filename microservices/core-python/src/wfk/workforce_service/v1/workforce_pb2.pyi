@@ -31,6 +31,13 @@ class HireRequestStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     HIRE_REQUEST_STATUS_PENDING: _ClassVar[HireRequestStatus]
     HIRE_REQUEST_STATUS_APPROVED: _ClassVar[HireRequestStatus]
     HIRE_REQUEST_STATUS_REJECTED: _ClassVar[HireRequestStatus]
+
+class ModelRequestStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MODEL_REQUEST_STATUS_UNSPECIFIED: _ClassVar[ModelRequestStatus]
+    MODEL_REQUEST_STATUS_PENDING: _ClassVar[ModelRequestStatus]
+    MODEL_REQUEST_STATUS_APPROVED: _ClassVar[ModelRequestStatus]
+    MODEL_REQUEST_STATUS_REJECTED: _ClassVar[ModelRequestStatus]
 EMPLOYEE_STATUS_UNSPECIFIED: EmployeeStatus
 EMPLOYEE_STATUS_ACTIVE: EmployeeStatus
 EMPLOYEE_STATUS_PAUSED: EmployeeStatus
@@ -43,6 +50,10 @@ HIRE_REQUEST_STATUS_UNSPECIFIED: HireRequestStatus
 HIRE_REQUEST_STATUS_PENDING: HireRequestStatus
 HIRE_REQUEST_STATUS_APPROVED: HireRequestStatus
 HIRE_REQUEST_STATUS_REJECTED: HireRequestStatus
+MODEL_REQUEST_STATUS_UNSPECIFIED: ModelRequestStatus
+MODEL_REQUEST_STATUS_PENDING: ModelRequestStatus
+MODEL_REQUEST_STATUS_APPROVED: ModelRequestStatus
+MODEL_REQUEST_STATUS_REJECTED: ModelRequestStatus
 
 class ToolGrant(_message.Message):
     __slots__ = ("tool", "tier")
@@ -481,3 +492,89 @@ class SetSalaryResponse(_message.Message):
     EMPLOYEE_FIELD_NUMBER: _ClassVar[int]
     employee: Employee
     def __init__(self, employee: _Optional[_Union[Employee, _Mapping]] = ...) -> None: ...
+
+class ModelRequest(_message.Message):
+    __slots__ = ("request_id", "employee_id", "from_model", "to_model", "reason", "approver_id", "status", "decided_by", "decision_note", "new_version", "created_at", "decided_at")
+    REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    EMPLOYEE_ID_FIELD_NUMBER: _ClassVar[int]
+    FROM_MODEL_FIELD_NUMBER: _ClassVar[int]
+    TO_MODEL_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    APPROVER_ID_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    DECIDED_BY_FIELD_NUMBER: _ClassVar[int]
+    DECISION_NOTE_FIELD_NUMBER: _ClassVar[int]
+    NEW_VERSION_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    DECIDED_AT_FIELD_NUMBER: _ClassVar[int]
+    request_id: str
+    employee_id: str
+    from_model: str
+    to_model: str
+    reason: str
+    approver_id: str
+    status: ModelRequestStatus
+    decided_by: str
+    decision_note: str
+    new_version: int
+    created_at: _timestamp_pb2.Timestamp
+    decided_at: _timestamp_pb2.Timestamp
+    def __init__(self, request_id: _Optional[str] = ..., employee_id: _Optional[str] = ..., from_model: _Optional[str] = ..., to_model: _Optional[str] = ..., reason: _Optional[str] = ..., approver_id: _Optional[str] = ..., status: _Optional[_Union[ModelRequestStatus, str]] = ..., decided_by: _Optional[str] = ..., decision_note: _Optional[str] = ..., new_version: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., decided_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class RequestModelChangeRequest(_message.Message):
+    __slots__ = ("tenant", "idempotency_key", "employee_id", "model", "reason")
+    TENANT_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    EMPLOYEE_ID_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    tenant: _common_pb2.TenantContext
+    idempotency_key: _common_pb2.IdempotencyKey
+    employee_id: str
+    model: str
+    reason: str
+    def __init__(self, tenant: _Optional[_Union[_common_pb2.TenantContext, _Mapping]] = ..., idempotency_key: _Optional[_Union[_common_pb2.IdempotencyKey, _Mapping]] = ..., employee_id: _Optional[str] = ..., model: _Optional[str] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class RequestModelChangeResponse(_message.Message):
+    __slots__ = ("request",)
+    REQUEST_FIELD_NUMBER: _ClassVar[int]
+    request: ModelRequest
+    def __init__(self, request: _Optional[_Union[ModelRequest, _Mapping]] = ...) -> None: ...
+
+class ListModelRequestsRequest(_message.Message):
+    __slots__ = ("tenant", "status", "approver_id", "employee_id")
+    TENANT_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    APPROVER_ID_FIELD_NUMBER: _ClassVar[int]
+    EMPLOYEE_ID_FIELD_NUMBER: _ClassVar[int]
+    tenant: _common_pb2.TenantContext
+    status: ModelRequestStatus
+    approver_id: str
+    employee_id: str
+    def __init__(self, tenant: _Optional[_Union[_common_pb2.TenantContext, _Mapping]] = ..., status: _Optional[_Union[ModelRequestStatus, str]] = ..., approver_id: _Optional[str] = ..., employee_id: _Optional[str] = ...) -> None: ...
+
+class ListModelRequestsResponse(_message.Message):
+    __slots__ = ("requests",)
+    REQUESTS_FIELD_NUMBER: _ClassVar[int]
+    requests: _containers.RepeatedCompositeFieldContainer[ModelRequest]
+    def __init__(self, requests: _Optional[_Iterable[_Union[ModelRequest, _Mapping]]] = ...) -> None: ...
+
+class DecideModelRequestRequest(_message.Message):
+    __slots__ = ("tenant", "request_id", "approved", "note")
+    TENANT_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    APPROVED_FIELD_NUMBER: _ClassVar[int]
+    NOTE_FIELD_NUMBER: _ClassVar[int]
+    tenant: _common_pb2.TenantContext
+    request_id: str
+    approved: bool
+    note: str
+    def __init__(self, tenant: _Optional[_Union[_common_pb2.TenantContext, _Mapping]] = ..., request_id: _Optional[str] = ..., approved: _Optional[bool] = ..., note: _Optional[str] = ...) -> None: ...
+
+class DecideModelRequestResponse(_message.Message):
+    __slots__ = ("request", "version")
+    REQUEST_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    request: ModelRequest
+    version: EmployeeVersion
+    def __init__(self, request: _Optional[_Union[ModelRequest, _Mapping]] = ..., version: _Optional[_Union[EmployeeVersion, _Mapping]] = ...) -> None: ...

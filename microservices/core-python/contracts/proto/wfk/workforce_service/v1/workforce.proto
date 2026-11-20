@@ -49,6 +49,15 @@ service WorkforceService {
   // Pay. A salary is the bar an employee's work has to clear each week. Only a person sets it;
   // anyone else gets PERMISSION_DENIED. An empty salary_usd clears it.
   rpc SetSalary(SetSalaryRequest) returns (SetSalaryResponse);
+
+  // Models. An employee asks to think with another model, for itself only. The approver is fixed
+  // when it asks: the head of its department, else the co-CEO, else the person. FAILED_PRECONDITION
+  // when it already has a request waiting. INVALID_ARGUMENT for a model the company does not use.
+  rpc RequestModelChange(RequestModelChangeRequest) returns (RequestModelChangeResponse);
+  rpc ListModelRequests(ListModelRequestsRequest) returns (ListModelRequestsResponse);
+  // The approver or any person decides; anyone else gets PERMISSION_DENIED. Approving publishes
+  // a new version with the new model; running tasks keep their version.
+  rpc DecideModelRequest(DecideModelRequestRequest) returns (DecideModelRequestResponse);
 }
 
 enum EmployeeStatus {
@@ -357,4 +366,69 @@ message SetSalaryRequest {
 
 message SetSalaryResponse {
   Employee employee = 1;
+}
+
+enum ModelRequestStatus {
+  MODEL_REQUEST_STATUS_UNSPECIFIED = 0;
+  MODEL_REQUEST_STATUS_PENDING = 1;
+  MODEL_REQUEST_STATUS_APPROVED = 2;
+  MODEL_REQUEST_STATUS_REJECTED = 3;
+}
+
+message ModelRequest {
+  string request_id = 1;
+  string employee_id = 2;
+  string from_model = 3;
+  string to_model = 4;
+  string reason = 5;
+  // Who decides: an employee id. Empty: the person.
+  string approver_id = 6;
+  ModelRequestStatus status = 7;
+  string decided_by = 8;
+  string decision_note = 9;
+  // The version an approval published. 0 otherwise.
+  int32 new_version = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp decided_at = 12;
+}
+
+message RequestModelChangeRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  wfk.common.v1.IdempotencyKey idempotency_key = 2;
+  // The employee asking; it must be the caller.
+  string employee_id = 3;
+  string model = 4;
+  // Why it needs the other model, for whoever decides.
+  string reason = 5;
+}
+
+message RequestModelChangeResponse {
+  ModelRequest request = 1;
+}
+
+message ListModelRequestsRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  // Unspecified: any.
+  ModelRequestStatus status = 2;
+  // An employee id, or "person" for the requests the person decides. Empty: anyone's.
+  string approver_id = 3;
+  // Empty: every employee.
+  string employee_id = 4;
+}
+
+message ListModelRequestsResponse {
+  repeated ModelRequest requests = 1;
+}
+
+message DecideModelRequestRequest {
+  wfk.common.v1.TenantContext tenant = 1;
+  string request_id = 2;
+  bool approved = 3;
+  string note = 4;
+}
+
+message DecideModelRequestResponse {
+  ModelRequest request = 1;
+  // Set when approved: the version with the new model, now active.
+  EmployeeVersion version = 2;
 }
