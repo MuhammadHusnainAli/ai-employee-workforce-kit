@@ -94,7 +94,9 @@ services:
       - pg-data:/var/lib/postgresql
       - ./local/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d wfk"]
+      # Over TCP on purpose: on a fresh volume the image first runs a socket-only server for the
+      # init scripts, and a socket check would pass before the real server listens.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d wfk"]
       interval: 5s
       timeout: 3s
       retries: 20
