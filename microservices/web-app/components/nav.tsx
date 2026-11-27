@@ -21,6 +21,7 @@ export function NavLinks() {
     });
 
     const links = [
+        { href: "/office", label: "Office" },
         { href: "/org", label: "Organisation" },
         { href: "/company", label: "Company" },
         { href: "/employees", label: "Employees" },

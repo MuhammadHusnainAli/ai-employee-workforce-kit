@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </a>
                 <div className="shell">
                     <aside className="rail">
-                        <Link href="/tasks" className="mark">
+                        <Link href="/office" className="mark">
                             Workforce
                         </Link>
                         <NavLinks />

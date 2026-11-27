@@ -37,13 +37,14 @@ the contract: `tests/contract.test.ts` fails when a route exists without it or i
 
 ## Pages
 
-| Page          | For                                                                                                                                                            |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/employees`  | Create employees (name, role, instructions, model, tools, limits), see each one's current version, change it (a new version), pause or resume                  |
-| `/tasks`      | Assign work to an employee and watch every task change live                                                                                                    |
-| `/tasks/{id}` | What was asked, the run step by step (growing live), the answer; approve, decline, reply or stop                                                               |
-| `/approvals`  | Everything waiting for a person, oldest first, with approve and decline in place                                                                               |
-| `/brain`      | The Brain Inspector: what the employee knows and why (trust, source, what governance removed), what is held for review, proposed rules, rules, and corrections |
+| Page          | For                                                                                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/office`     | The home screen: every employee at a desk by department; their agents walk to a colleague's desk to talk, hand work over, meet for standups. `?demo` plays a demo |
+| `/employees`  | Create employees (name, role, instructions, model, tools, limits), see each one's current version, change it (a new version), pause or resume                     |
+| `/tasks`      | Assign work to an employee and watch every task change live                                                                                                       |
+| `/tasks/{id}` | What was asked, the run step by step (growing live), the answer; approve, decline, reply or stop                                                                  |
+| `/approvals`  | Everything waiting for a person, oldest first, with approve and decline in place                                                                                  |
+| `/brain`      | The Brain Inspector: what the employee knows and why (trust, source, what governance removed), what is held for review, proposed rules, rules, and corrections    |
 
 Pages render their first data on the server with the same handlers as the API, then use `/api/v1` from the
 browser like any other client; one shared event stream per tab keeps them live. "Signed in as" names the person

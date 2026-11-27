@@ -67,6 +67,25 @@ export function ActorPicker() {
 
 const AVATAR_TONES = ["#1d6b4a", "#6b4fbb", "#a86400", "#2b6c8f", "#8f3b5c", "#4f6b1d"];
 
+/** A person's colour, fixed by their id: the same on their avatar and on the office floor. */
+export function toneFor(id: string): string {
+    let h = 0;
+    for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return AVATAR_TONES[h % AVATAR_TONES.length] ?? "#1d6b4a";
+}
+
+/** Up to two initials from a name. */
+export function initialsOf(name: string): string {
+    return (
+        name
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase())
+            .join("") || "?"
+    );
+}
+
 /** A round mark with a person's initials, its colour fixed by their id. */
 export function Avatar({
     id,
@@ -77,22 +96,13 @@ export function Avatar({
     name: string;
     size?: "sm" | "md" | "lg";
 }) {
-    const initials =
-        name
-            .split(/\s+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((w) => w[0]?.toUpperCase())
-            .join("") || "?";
-    let h = 0;
-    for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return (
         <span
             className={`avatar avatar-${size}`}
-            style={{ background: AVATAR_TONES[h % AVATAR_TONES.length] }}
+            style={{ background: toneFor(id) }}
             aria-hidden="true"
         >
-            {initials}
+            {initialsOf(name)}
         </span>
     );
 }
